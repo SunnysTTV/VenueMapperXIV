@@ -6,10 +6,11 @@ using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
-public class NotificationHistoryWindow : Window, IDisposable
+public class NotificationHistoryWindow : VmWindow, IDisposable
 {
     private readonly VenueMapperPlugin plugin;
     private bool filterInfo = true, filterSuccess = true, filterWarning = true, filterEgg = true;
@@ -26,8 +27,8 @@ public class NotificationHistoryWindow : Window, IDisposable
 
     public void Open() => IsOpen = true;
 
-    public override void PreDraw() => UIConstants.PushWindowChrome();
-    public override void PostDraw() => UIConstants.PopWindowChrome();
+    protected override void OnPreDraw() => UIConstants.PushWindowChrome();
+    protected override void OnPostDraw() => UIConstants.PopWindowChrome();
 
     public override void Draw()
     {
@@ -41,7 +42,7 @@ public class NotificationHistoryWindow : Window, IDisposable
         var history = plugin.Toasts.History;
 
         var avail = ImGui.GetContentRegionAvail().X;
-        var clearW = ImGui.CalcTextSize(Lang.ClearHistory).X + 28f;
+        var clearW = ImGui.CalcTextSize(Lang.ClearHistory).X + Px(28f);
         ImGui.TextColored(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.55f), Lang.NotificationHistoryDesc);
         ImGui.SameLine(avail - clearW);
         if (UIConstants.AccentButton($"{Lang.ClearHistory}##clearNotifHistory", UIConstants.Warning, width: clearW, disabled: history.Count == 0))
@@ -49,11 +50,11 @@ public class NotificationHistoryWindow : Window, IDisposable
 
         ImGui.Spacing();
         DrawFilterChip("INFO", UIConstants.Secondary, ref filterInfo);
-        ImGui.SameLine(0, 4);
+        ImGui.SameLine(0, Px(4));
         DrawFilterChip("SUCCESS", UIConstants.Success, ref filterSuccess);
-        ImGui.SameLine(0, 4);
+        ImGui.SameLine(0, Px(4));
         DrawFilterChip("WARNING", UIConstants.Warning, ref filterWarning);
-        ImGui.SameLine(0, 4);
+        ImGui.SameLine(0, Px(4));
         DrawFilterChip("EGG", UIConstants.Glow, ref filterEgg);
 
         ImGui.Spacing();
@@ -84,8 +85,8 @@ public class NotificationHistoryWindow : Window, IDisposable
             }
 
             DrawKindTag(d.Kind);
-            ImGui.TextColored(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.45f), d.Timestamp.ToString("HH:mm"));
-            ImGui.SameLine(0, 6);
+            ImGui.TextColored(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.45f), TimeFormat.Clock12Or24(d.Timestamp));
+            ImGui.SameLine(0, Px(6));
             ImGui.TextWrapped(d.Text);
         }
     }
@@ -118,7 +119,7 @@ public class NotificationHistoryWindow : Window, IDisposable
                                  .Push(ImGuiCol.Text, active ? accent : UIConstants.WithAlpha(accent, 0.5f))
                                  .Push(ImGuiCol.Border, UIConstants.WithAlpha(accent, active ? 0.6f : 0.2f));
         using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, UIConstants.ChipRounding)
-                                .Push(ImGuiStyleVar.FrameBorderSize, 1f);
+                                .Push(ImGuiStyleVar.FrameBorderSize, Px(1f));
         if (ImGui.Button(label))
             active = !active;
     }
@@ -140,8 +141,8 @@ public class NotificationHistoryWindow : Window, IDisposable
             _                 => (UIConstants.Secondary, "INFO"),
         };
 
-        const float padX = 5f;
-        const float colW = 74f;
+        var padX = Px(5f);
+        var colW = Px(74f);
 
         var textSize = ImGui.CalcTextSize(label);
         var tagW = textSize.X + padX * 2;
@@ -150,15 +151,15 @@ public class NotificationHistoryWindow : Window, IDisposable
         var xOff = MathF.Floor((colW - tagW) / 2f);
 
         dl.AddRectFilled(
-            new Vector2(pos.X + xOff, pos.Y + 1f),
-            new Vector2(pos.X + xOff + tagW, pos.Y + textSize.Y + 1f),
+            new Vector2(pos.X + xOff, pos.Y + Px(1f)),
+            new Vector2(pos.X + xOff + tagW, pos.Y + textSize.Y + Px(1f)),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(accent, 0.20f)), 3f);
         dl.AddText(
             new Vector2(pos.X + xOff + padX, pos.Y),
             ImGui.ColorConvertFloat4ToU32(accent), label);
 
         ImGui.Dummy(new Vector2(colW, textSize.Y));
-        ImGui.SameLine(0, 6);
+        ImGui.SameLine(0, Px(6));
     }
 
     public void Dispose() { }

@@ -39,6 +39,26 @@ public sealed class HousingData
         this.log = log;
     }
 
+    public void Prewarm()
+    {
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                var started = System.Diagnostics.Stopwatch.StartNew();
+                var maps = data.GetExcelSheet<Map>().Count;
+                var places = data.GetExcelSheet<PlaceName>(ClientLanguage.English).Count;
+                var territories = data.GetExcelSheet<TerritoryType>().Count;
+                var lands = data.GetExcelSheet<HousingLandSet>().Count;
+                log.Debug($"[VenueMapper] Game sheets ready in {started.ElapsedMilliseconds} ms ({maps} maps, {places} places, {territories} territories, {lands} land sets)");
+            }
+            catch (Exception ex)
+            {
+                log.Debug($"[VenueMapper] Game sheet prewarm failed: {ex.Message}");
+            }
+        });
+    }
+
     public static uint WardTerritory(HousingDistrict district) => district switch
     {
         HousingDistrict.Mist         => 339,

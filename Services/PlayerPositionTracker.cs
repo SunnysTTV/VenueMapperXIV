@@ -258,17 +258,69 @@ public sealed class PlayerPositionTracker : IDisposable
         return district == HousingDistrict.Unknown || district == CurrentDistrict;
     }
 
-    private Venue? ComputePlotVenue(VenueConfig config)
+    public Venue? PreviewVenue { get; private set; }
+    public Festival? PreviewFestival { get; private set; }
+    private object? venuePreviewOwner;
+    private object? festivalPreviewOwner;
+
+    public void SetPreviewVenue(object owner, Venue? venue)
+    {
+        if (venue == null && !ReferenceEquals(venuePreviewOwner, owner)) return;
+        venuePreviewOwner = venue != null ? owner : null;
+        PreviewVenue = venue;
+        if (cachedConfig != null) RefreshMatches(cachedConfig);
+    }
+
+    public void SetPreviewFestival(object owner, Festival? festival)
+    {
+        if (festival == null && !ReferenceEquals(festivalPreviewOwner, owner)) return;
+        festivalPreviewOwner = festival != null ? owner : null;
+        PreviewFestival = festival;
+        if (cachedConfig != null) RefreshMatches(cachedConfig);
+    }
+
+    public bool IsAtPreviewVenue => PreviewVenue is { } venue && CurrentWard >= 0 && IsAtVenuePlot(venue);
+
+    public bool IsAtPreviewFestival => PreviewFestival is { } festival && IsFestivalHere(festival, DateTime.UtcNow, true);
+
+    private void RefreshMatches(VenueConfig config)
+    {
+        plotVenue = ComputePlotVenue(config);
+        currentVenue = IsInsideHouse ? plotVenue : null;
+        festivalHere = ComputeFestivalHere(config);
+        wardVenues.Clear();
+        FillWardVenues(config, wardVenues);
+    }
+
+    private bool IsAtVenuePlot(Venue venue)
+        => venue.Ward == CurrentWard + 1 && venue.Plot == CurrentPlot + 1
+           && IsOnVenueServer(venue) && IsInVenueDatacenter(venue) && IsInVenueDistrict(venue);
+
+    public Venue? GetRealVenueHere(VenueConfig config)
+    {
+        var venue = GetVenueAtCurrentPlotIncludingGarden(config);
+        return venue != null && ReferenceEquals(venue, PreviewVenue) ? ComputePlotVenue(config, false) : venue;
+    }
+
+    public Festival? GetRealFestivalHere(VenueConfig config)
+    {
+        var festival = GetFestivalHere(config);
+        return festival != null && ReferenceEquals(festival, PreviewFestival) ? ComputeFestivalHere(config, false) : festival;
+    }
+
+    private Venue? ComputePlotVenue(VenueConfig config, bool withPreview = true)
     {
         if (IsInWorkshop || IsInPrivateChambers) return null;
         if (!IsInsideHouse && !IsInHousingWard) return null;
         if (CurrentWard < 0 || CurrentPlot < 0) return null;
 
+        if (withPreview && PreviewVenue is { } preview && IsAtVenuePlot(preview))
+            return preview;
+
         foreach (var venue in config.Venues)
         {
-            if (venue.Ward != CurrentWard + 1 || venue.Plot != CurrentPlot + 1) continue;
-            if (!IsOnVenueServer(venue) || !IsInVenueDatacenter(venue) || !IsInVenueDistrict(venue)) continue;
-            return venue;
+            if (IsAtVenuePlot(venue))
+                return venue;
         }
 
         return null;
@@ -288,31 +340,42 @@ public sealed class PlayerPositionTracker : IDisposable
     private void FillWardVenues(VenueConfig config, List<Venue> target)
     {
         if (IsInsideHouse || !IsInHousingWard || CurrentWard < 0) return;
+        var preview = PreviewVenue is { } p && p.Ward == CurrentWard + 1
+            && IsOnVenueServer(p) && IsInVenueDatacenter(p) && IsInVenueDistrict(p) ? p : null;
         foreach (var venue in config.Venues)
         {
             if (venue.Ward != CurrentWard + 1) continue;
             if (!IsOnVenueServer(venue) || !IsInVenueDatacenter(venue) || !IsInVenueDistrict(venue)) continue;
+            if (preview != null && (venue.VenueId == preview.VenueId || venue.Plot == preview.Plot)) continue;
             target.Add(venue);
         }
+        if (preview != null)
+            target.Add(preview);
     }
 
     public Festival? GetFestivalHere(VenueConfig config)
         => ReferenceEquals(config, cachedConfig) ? festivalHere : ComputeFestivalHere(config);
 
-    private Festival? ComputeFestivalHere(VenueConfig config)
+    private Festival? ComputeFestivalHere(VenueConfig config, bool withPreview = true)
     {
-        if (config.Festivals.Count == 0) return null;
         var now = DateTime.UtcNow;
+        if (withPreview && PreviewFestival is { } preview && IsFestivalHere(preview, now, true))
+            return preview;
         foreach (var festival in config.Festivals)
         {
-            if (now < festival.Start.AddHours(-1) || festival.IsOver(now)) continue;
-            if (IsInsideHouse && !IsInFestivalHouse(festival)) continue;
-            if (!string.IsNullOrEmpty(festival.Server) && !string.IsNullOrEmpty(CurrentServerName)
-                && !string.Equals(festival.Server, CurrentServerName, StringComparison.OrdinalIgnoreCase)) continue;
-            if (!IsInsideHouse && !IsAtFestivalArea(festival) && !IsInFestivalHouse(festival)) continue;
-            return festival;
+            if (IsFestivalHere(festival, now, festival.IsLocalPreview))
+                return festival;
         }
         return null;
+    }
+
+    private bool IsFestivalHere(Festival festival, DateTime now, bool anyTime)
+    {
+        if (!anyTime && (now < festival.Start.AddHours(-1) || festival.IsOver(now))) return false;
+        if (IsInsideHouse && !IsInFestivalHouse(festival)) return false;
+        if (!string.IsNullOrEmpty(festival.Server) && !string.IsNullOrEmpty(CurrentServerName)
+            && !string.Equals(festival.Server, CurrentServerName, StringComparison.OrdinalIgnoreCase)) return false;
+        return IsInsideHouse || IsAtFestivalArea(festival) || IsInFestivalHouse(festival);
     }
 
     private bool IsInFestivalHouse(Festival festival)

@@ -7,15 +7,16 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
 public partial class SettingsWindow
 {
-    private const float SidebarMinWidth = 540f;
-    private const float SidebarWidth = 168f;
-    private const float RowGap = 7f;
-    private const float SubIndent = 18f;
+    private static float SidebarMinWidth => Px(540f);
+    private static float SidebarWidth => Px(168f);
+    private static float RowGap => Px(7f);
+    private static float SubIndent => Px(18f);
 
     private static readonly Vector4 MarkersColor = UIConstants.HexToVec4("#B49CFF");
     private static readonly Vector4 DataColor = UIConstants.HexToVec4("#7AA7FF");
@@ -32,6 +33,7 @@ public partial class SettingsWindow
     private SettingsGroup[] Groups() =>
     [
         new(Lang.SetGeneral, Lang.SetGeneralSub, FontAwesomeIcon.Cog, UIConstants.Accent, DrawGeneralGroup),
+        new(Lang.SetDisplay, Lang.SetDisplaySub, FontAwesomeIcon.Desktop, UIConstants.Heading, DrawDisplayGroup),
         new(Lang.Directory, Lang.SetDirectorySub, FontAwesomeIcon.List, UIConstants.Success, DrawDirectoryGroup),
         new(Lang.MarkersAndMap, Lang.SetMarkersSub, FontAwesomeIcon.MapMarkerAlt, MarkersColor, DrawMarkersGroup),
         new(Lang.Notifications, Lang.SetNotificationsSub, FontAwesomeIcon.Bell, UIConstants.Warning, DrawNotificationsGroup),
@@ -56,7 +58,7 @@ public partial class SettingsWindow
 
         using var scrollbar = UIConstants.ScrollbarStyle();
         using var childBg = ImRaii.PushColor(ImGuiCol.ChildBg, Vector4.Zero);
-        if (ImGui.GetContentRegionAvail().X >= SidebarMinWidth * ImGuiHelpers.GlobalScale)
+        if (ImGui.GetContentRegionAvail().X >= SidebarMinWidth)
             DrawSidebarLayout(groups, config, ownsAnyVenue);
         else
             DrawCardLayout(groups, config, ownsAnyVenue);
@@ -67,7 +69,7 @@ public partial class SettingsWindow
         selectedGroup = Math.Clamp(selectedGroup, 0, groups.Length - 1);
         var height = ImGui.GetContentRegionAvail().Y;
 
-        using (var side = ImRaii.Child("##settingsSide", new Vector2(SidebarWidth * ImGuiHelpers.GlobalScale, height)))
+        using (var side = ImRaii.Child("##settingsSide", new Vector2(SidebarWidth, height)))
         {
             if (side)
             {
@@ -80,20 +82,20 @@ public partial class SettingsWindow
         }
 
         var dl = ImGui.GetWindowDrawList();
-        var lineX = ImGui.GetItemRectMax().X + 4f;
-        dl.AddLine(new Vector2(lineX, ImGui.GetItemRectMin().Y), new Vector2(lineX, ImGui.GetItemRectMax().Y), U32(UIConstants.Line), 1f);
+        var lineX = ImGui.GetItemRectMax().X + Px(4f);
+        dl.AddLine(new Vector2(lineX, ImGui.GetItemRectMin().Y), new Vector2(lineX, ImGui.GetItemRectMax().Y), U32(UIConstants.Line), Px(1f));
 
-        ImGui.SameLine(0, 12f);
+        ImGui.SameLine(0, Px(12f));
         using var content = ImRaii.Child("##settingsContent", new Vector2(-1, height));
         if (!content) return;
 
         var group = groups[selectedGroup];
         GroupHeader(group, null);
-        ImGui.Dummy(new Vector2(0, 4f));
+        ImGui.Dummy(Px(0, 4f));
         firstRow = true;
         using (ImRaii.PushId(selectedGroup))
             group.Draw(config, ownsAnyVenue);
-        ImGui.Dummy(new Vector2(0, 8f));
+        ImGui.Dummy(Px(0, 8f));
     }
 
     private static bool NavItem(SettingsGroup group, bool active)
@@ -101,28 +103,28 @@ public partial class SettingsWindow
         var pos = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
         var lineH = ImGui.GetTextLineHeight();
-        var height = lineH + 14f;
+        var height = lineH + Px(14f);
         var clicked = ImGui.InvisibleButton($"##nav_{group.Title}", new Vector2(width, height));
         var hovered = ImGui.IsItemHovered();
         var dl = ImGui.GetWindowDrawList();
         var max = pos + new Vector2(width, height);
 
         if (active || hovered)
-            dl.AddRectFilled(pos, max, U32(active ? UIConstants.Hover : UIConstants.WithAlpha(UIConstants.Hover, 0.6f)), 3f);
+            dl.AddRectFilled(pos, max, U32(active ? UIConstants.Hover : UIConstants.WithAlpha(UIConstants.Hover, 0.6f)), Px(3f));
         if (active)
-            dl.AddRectFilled(pos + new Vector2(0f, 4f), new Vector2(pos.X + 2f, max.Y - 4f), U32(UIConstants.Accent));
+            dl.AddRectFilled(pos + Px(0f, 4f), new Vector2(pos.X + Px(2f), max.Y - Px(4f)), U32(UIConstants.Accent));
 
-        var boxSize = height - 10f;
-        var boxMin = new Vector2(pos.X + 8f, pos.Y + 5f);
+        var boxSize = height - Px(10f);
+        var boxMin = new Vector2(pos.X + Px(8f), pos.Y + Px(5f));
         IconBox(dl, boxMin, boxSize, group.Icon, group.Color);
-        dl.AddText(new Vector2(boxMin.X + boxSize + 8f, pos.Y + (height - lineH) / 2f),
+        dl.AddText(new Vector2(boxMin.X + boxSize + Px(8f), pos.Y + (height - lineH) / 2f),
             U32(active || hovered ? UIConstants.TextPrimary : UIConstants.TextSecondary), group.Title);
         return clicked;
     }
 
     private static void IconBox(ImDrawListPtr dl, Vector2 min, float size, FontAwesomeIcon icon, Vector4 color)
     {
-        dl.AddRectFilled(min, min + new Vector2(size), U32(UIConstants.WithAlpha(color, 0.16f)), 4f);
+        dl.AddRectFilled(min, min + new Vector2(size), U32(UIConstants.WithAlpha(color, 0.16f)), Px(4f));
         UIConstants.DrawIconCentered(dl, size * 0.58f, min + new Vector2(size) / 2f, icon, U32(color));
     }
 
@@ -131,23 +133,23 @@ public partial class SettingsWindow
         var pos = ImGui.GetCursorScreenPos();
         var width = rowWidth ?? ImGui.GetContentRegionAvail().X;
         var lineH = ImGui.GetTextLineHeight();
-        var height = lineH * 2f + 6f;
+        var height = lineH * 2f + Px(6f);
         var clicked = ImGui.InvisibleButton($"##grp_{group.Title}", new Vector2(width, height));
         var hovered = expanded.HasValue && ImGui.IsItemHovered();
         var dl = ImGui.GetWindowDrawList();
 
         IconBox(dl, pos, height, group.Icon, group.Color);
-        var textX = pos.X + height + 10f;
-        dl.AddText(new Vector2(textX, pos.Y + 1f), U32(UIConstants.Heading), group.Title.ToUpperInvariant());
-        var sub = UIConstants.FitText(group.Subtitle, width - (textX - pos.X) - 24f);
-        dl.AddText(new Vector2(textX, pos.Y + lineH + 4f), U32(UIConstants.TextMuted), sub);
+        var textX = pos.X + height + Px(10f);
+        dl.AddText(new Vector2(textX, pos.Y + Px(1f)), U32(UIConstants.Heading), group.Title.ToUpperInvariant());
+        var sub = UIConstants.FitText(group.Subtitle, width - (textX - pos.X) - Px(24f));
+        dl.AddText(new Vector2(textX, pos.Y + lineH + Px(4f)), U32(UIConstants.TextMuted), sub);
 
         if (expanded is { } open)
         {
             var chevron = (open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight).ToIconString();
-            var iconFont = UiBuilder.IconFont;
-            var size = iconFont.FontSize * 0.7f;
-            dl.AddText(iconFont, size, new Vector2(pos.X + width - size - 6f, pos.Y + (height - size) / 2f),
+            var iconFont = UiScale.IconFont;
+            var size = UiScale.SizeOf(iconFont) * 0.7f;
+            dl.AddText(iconFont, size, new Vector2(pos.X + width - size - Px(6f), pos.Y + (height - size) / 2f),
                 U32(hovered ? UIConstants.Accent : UIConstants.TextMuted), chevron);
         }
         return clicked;
@@ -164,17 +166,17 @@ public partial class SettingsWindow
             var expanded = expandedGroups.Contains(i);
             var dl = ImGui.GetWindowDrawList();
             var start = ImGui.GetCursorScreenPos();
-            var width = ImGui.GetContentRegionAvail().X - 6f;
+            var width = ImGui.GetContentRegionAvail().X - Px(6f);
 
             dl.ChannelsSplit(2);
             dl.ChannelsSetCurrent(1);
-            ImGui.SetCursorScreenPos(start + new Vector2(12f, 10f));
-            rowWidth = width - 24f;
+            ImGui.SetCursorScreenPos(start + Px(12f, 10f));
+            rowWidth = width - Px(24f);
             using (ImRaii.PushId(i))
             {
                 using (ImRaii.Group())
                 {
-                    ImGui.Dummy(new Vector2(width - 24f, 0f));
+                    ImGui.Dummy(new Vector2(width - Px(24f), 0f));
                     if (GroupHeader(group, expanded))
                     {
                         if (!expandedGroups.Remove(i))
@@ -183,23 +185,23 @@ public partial class SettingsWindow
 
                     if (expanded)
                     {
-                        ImGui.Dummy(new Vector2(0, 2f));
+                        ImGui.Dummy(Px(0, 2f));
                         firstRow = true;
                         group.Draw(config, ownsAnyVenue);
                     }
                 }
             }
             rowWidth = null;
-            var bottom = ImGui.GetItemRectMax().Y + 10f;
+            var bottom = ImGui.GetItemRectMax().Y + Px(10f);
             var end = new Vector2(start.X + width, bottom);
 
             dl.ChannelsSetCurrent(0);
-            dl.AddRectFilled(start, end, U32(UIConstants.PanelRaised), 3f);
-            dl.AddRect(start, end, U32(UIConstants.LineStrong), 3f, ImDrawFlags.None, 1f);
-            dl.AddRectFilled(new Vector2(start.X, start.Y + 3f), new Vector2(start.X + 3f, end.Y - 3f), U32(group.Color));
+            dl.AddRectFilled(start, end, U32(UIConstants.PanelRaised), Px(3f));
+            dl.AddRect(start, end, U32(UIConstants.LineStrong), Px(3f), ImDrawFlags.None, Px(1f));
+            dl.AddRectFilled(new Vector2(start.X, start.Y + Px(3f)), new Vector2(start.X + Px(3f), end.Y - Px(3f)), U32(group.Color));
             dl.ChannelsMerge();
 
-            ImGui.SetCursorScreenPos(new Vector2(start.X, end.Y + 8f));
+            ImGui.SetCursorScreenPos(new Vector2(start.X, end.Y + Px(8f)));
             ImGui.Dummy(Vector2.Zero);
         }
     }
@@ -210,14 +212,14 @@ public partial class SettingsWindow
         var start = ImGui.GetCursorScreenPos();
         var avail = rowWidth ?? ImGui.GetContentRegionAvail().X;
         var indent = sub ? SubIndent : 0f;
-        var controlW = controlWidth * ImGuiHelpers.GlobalScale;
+        var controlW = controlWidth * UiScale.S;
 
         if (!firstRow)
-            dl.AddLine(new Vector2(start.X + indent, start.Y), new Vector2(start.X + avail, start.Y), U32(UIConstants.Line), 1f);
+            dl.AddLine(new Vector2(start.X + indent, start.Y), new Vector2(start.X + avail, start.Y), U32(UIConstants.Line), Px(1f));
         firstRow = false;
 
         var textTop = start.Y + RowGap;
-        var leftW = Math.Max(avail - indent - controlW - 14f, 60f);
+        var leftW = Math.Max(avail - indent - controlW - Px(14f), Px(60f));
         ImGui.SetCursorScreenPos(new Vector2(start.X + indent, textTop));
         using (ImRaii.Group())
         using (ImRaii.TextWrapPos(ImGui.GetCursorPosX() + leftW))
@@ -238,7 +240,7 @@ public partial class SettingsWindow
         ImGui.Dummy(Vector2.Zero);
     }
 
-    private static float ToggleControlWidth => UIConstants.ToggleWidth() / ImGuiHelpers.GlobalScale;
+    private static float ToggleControlWidth => UIConstants.ToggleWidth() / UiScale.S;
 
     private void ToggleSetting(string id, string label, string? description, bool value, Action<bool> set, bool sub = false, bool disabled = false)
     {
@@ -254,10 +256,10 @@ public partial class SettingsWindow
     }
 
     private void ComboSetting(string id, string label, string? description, string preview, float width, Action items, bool sub = false)
-        => Row(label, description, width, () => UIConstants.StyledCombo(id, preview, width * ImGuiHelpers.GlobalScale, items), sub);
+        => Row(label, description, width, () => UIConstants.StyledCombo(id, preview, width * UiScale.S, items), sub);
 
     private static float SegmentWidth(string[] options)
-        => options.Sum(o => ImGui.CalcTextSize(o).X + 18f) / ImGuiHelpers.GlobalScale;
+        => options.Sum(o => ImGui.CalcTextSize(o).X + Px(18f)) / UiScale.S;
 
     private void SegmentSetting(string id, string label, string? description, string[] options, int index, Action<int> set, bool sub = false)
     {
@@ -278,7 +280,7 @@ public partial class SettingsWindow
         var x = pos.X;
         for (var i = 0; i < options.Length; i++)
         {
-            var w = ImGui.CalcTextSize(options[i]).X + 18f;
+            var w = ImGui.CalcTextSize(options[i]).X + Px(18f);
             ImGui.SetCursorScreenPos(new Vector2(x, pos.Y));
             if (ImGui.InvisibleButton($"{id}_{i}", new Vector2(w, height)))
                 result = i;
@@ -291,20 +293,20 @@ public partial class SettingsWindow
             else if (hovered)
                 dl.AddRectFilled(min, max, U32(UIConstants.Hover));
             var textCol = active ? accent : hovered ? UIConstants.TextPrimary : UIConstants.TextSecondary;
-            dl.AddText(new Vector2(x + 9f, pos.Y + (height - ImGui.GetTextLineHeight()) / 2f), U32(textCol), options[i]);
+            dl.AddText(new Vector2(x + Px(9f), pos.Y + (height - ImGui.GetTextLineHeight()) / 2f), U32(textCol), options[i]);
             x += w;
         }
         var outer = new Vector2(x, pos.Y + height);
-        dl.AddRect(pos, outer, U32(UIConstants.LineStrong), 3f, ImDrawFlags.None, 1f);
+        dl.AddRect(pos, outer, U32(UIConstants.LineStrong), Px(3f), ImDrawFlags.None, Px(1f));
         return result;
     }
 
     private void ButtonSetting(string label, string? description, string buttonLabel, Action onClick, bool disabled = false, Vector4? color = null, bool sub = false)
     {
-        var width = (ImGui.CalcTextSize(buttonLabel).X + 32f) / ImGuiHelpers.GlobalScale;
+        var width = (ImGui.CalcTextSize(buttonLabel).X + Px(32f)) / UiScale.S;
         Row(label, description, width, () =>
         {
-            if (UIConstants.AccentButton(buttonLabel, color, width * ImGuiHelpers.GlobalScale, disabled))
+            if (UIConstants.AccentButton(buttonLabel, color, width * UiScale.S, disabled))
                 onClick();
         }, sub);
     }
@@ -449,7 +451,7 @@ public partial class SettingsWindow
                     Save(() => config.GameMapNames = mode);
                     plugin.GameMapMarkers.Refresh();
                 }
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(Lang.GameMapTip);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(GameMapTip(mode));
             }
         });
 
@@ -489,14 +491,14 @@ public partial class SettingsWindow
             }, sub: true);
             Row(Lang.MaxVisibleToasts, null, 80f, () =>
             {
-                ImGui.SetNextItemWidth(80f * ImGuiHelpers.GlobalScale);
+                ImGui.SetNextItemWidth(80f * UiScale.S);
                 var maxVisible = config.MaxVisibleToasts;
                 if (ImGui.DragInt("##maxVisibleToasts", ref maxVisible, 0.1f, 1, 10))
                     Save(() => config.MaxVisibleToasts = Math.Clamp(maxVisible, 1, 10));
             }, sub: true);
             Row(Lang.ToastDurationLabel, null, 130f, () =>
             {
-                ImGui.SetNextItemWidth(130f * ImGuiHelpers.GlobalScale);
+                ImGui.SetNextItemWidth(130f * UiScale.S);
                 var seconds = config.ToastDurationMultiplier * ToastBaselineSeconds;
                 if (ImGui.SliderFloat("##toastDuration", ref seconds, 1.5f, 9.0f, "%.1fs"))
                     Save(() => config.ToastDurationMultiplier = seconds / ToastBaselineSeconds);
@@ -514,7 +516,7 @@ public partial class SettingsWindow
                     v => Save(() => config.EventRemindersFavoritesOnly = v), sub: true);
                 Row(Lang.EventReminderMinutesLabel, null, 80f, () =>
                 {
-                    ImGui.SetNextItemWidth(80f * ImGuiHelpers.GlobalScale);
+                    ImGui.SetNextItemWidth(80f * UiScale.S);
                     var minutes = config.EventReminderMinutes;
                     if (ImGui.DragInt("##eventReminderMin", ref minutes, 0.2f, 5, 60))
                         Save(() => config.EventReminderMinutes = Math.Clamp(minutes, 5, 60));
@@ -528,6 +530,28 @@ public partial class SettingsWindow
         if (config.RulesMuted.Count > 0)
             ButtonSetting(Lang.HouseRulesMutedTitle, Lang.HouseRulesMutedDesc(config.RulesMuted.Count), $"{Lang.UnhideAllVenues}##rulesUnmute",
                 () => Save(() => config.RulesMuted.Clear()), sub: true);
+    }
+
+    private void DrawDisplayGroup(Configuration config, bool ownsAnyVenue)
+    {
+        UiScale.Prepare();
+        var uiScale = UiScale.Snap(config.InterfaceScale);
+        ComboSetting("##interfaceScale", Lang.InterfaceScaleLabel, Lang.InterfaceScaleTip, $"{uiScale * 100:0}%", 150f, () =>
+        {
+            foreach (var step in UiScale.Steps)
+                if (ImGui.Selectable($"{step * 100:0}%", step == uiScale))
+                {
+                    var chosen = step;
+                    Save(() => config.InterfaceScale = chosen);
+                }
+        });
+        SegmentSetting("##timeClock", Lang.TimeClockLabel, Lang.TimeClockTip, [Lang.TimeClockAuto, "12h", "24h"], (int)config.TimeClock,
+            i => Save(() => config.TimeClock = (ClockMode)i));
+        SegmentSetting("##timeZone", Lang.TimeZoneLabel, Lang.TimeZoneTip, [Lang.TimeZoneServer, Lang.TimeZoneLocal, Lang.TimeZoneBoth],
+            (int)config.TimeZoneDisplay, i => Save(() => config.TimeZoneDisplay = (TimeZoneMode)i));
+        ToggleSetting("##relativeTimes", Lang.RelativeTimesLabel, Lang.RelativeTimesTip, config.RelativeTimes,
+            v => Save(() => config.RelativeTimes = v));
+        DrawSeasonSettings(config);
     }
 
     private void DrawAccessibilityGroup(Configuration config, bool ownsAnyVenue)
@@ -573,5 +597,6 @@ public partial class SettingsWindow
             _ = PullAsync();
         }, disabled: isPulling || string.IsNullOrWhiteSpace(config.GitHubConfigUrl));
         ButtonSetting(Lang.ResetCacheLabel, Lang.ResetCacheDesc, $"{Lang.ResetCache}##resetCache", ResetCache, color: UIConstants.Warning);
+        DrawTransferRows(config);
     }
 }

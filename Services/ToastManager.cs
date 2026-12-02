@@ -33,6 +33,8 @@ public sealed class ToastManager
         public Vector4? Color;
         public Vector4? Color2;
         public bool Banner;
+        public Action? OnClick;
+        public bool Dismissed;
 
         public readonly DateTime CreatedAt = DateTime.Now;
     }
@@ -81,12 +83,13 @@ public sealed class ToastManager
         }
     }
 
-    public void Announce(string title, string? detail, ToastKind kind, Vector4? color = null, Vector4? color2 = null, double duration = 4.5)
+    public void Announce(string title, string? detail, ToastKind kind, Vector4? color = null, Vector4? color2 = null, double duration = 4.5,
+        Action? onClick = null)
     {
         if (BannersMuted) return;
         if (!BannersEnabled)
         {
-            Show(title, kind, duration, null, detail, color, color2);
+            Show(title, kind, duration, null, detail, color, color2, onClick);
             return;
         }
 
@@ -110,6 +113,7 @@ public sealed class ToastManager
                 Banner = true,
                 StartedAt = start,
                 Duration = duration * DurationMultiplier,
+                OnClick = onClick,
             });
         }
     }
@@ -134,7 +138,7 @@ public sealed class ToastManager
     }
 
     public void Show(string text, ToastKind kind = ToastKind.Info, double duration = 3.0, string? tag = null,
-        string? detail = null, Vector4? color = null, Vector4? color2 = null)
+        string? detail = null, Vector4? color = null, Vector4? color2 = null, Action? onClick = null)
     {
         lock (sync)
         {
@@ -158,6 +162,7 @@ public sealed class ToastManager
                 Detail = detail,
                 Color = color,
                 Color2 = color2,
+                OnClick = onClick,
             });
 
             while (MaxVisible > 0 && entries.Count > MaxVisible)
@@ -210,6 +215,17 @@ public sealed class ToastManager
     public void ClearHistory()
     {
         lock (sync) history.Clear();
+    }
+
+    public void Dismiss(ToastEntry entry, double fadeOut)
+    {
+        lock (sync)
+        {
+            if (entry.Dismissed) return;
+            entry.Dismissed = true;
+            var elapsed = (DateTime.Now - entry.StartedAt).TotalSeconds;
+            entry.Duration = Math.Min(entry.Duration, Math.Max(0, elapsed) + fadeOut);
+        }
     }
 
     public void DismissAll(bool includeBanners)

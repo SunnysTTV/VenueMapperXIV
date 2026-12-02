@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
@@ -14,7 +15,7 @@ public class VenueLogoService : IDisposable
 {
     private const long MaxImageBytes = 4 * 1024 * 1024;
 
-    private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private readonly HttpClient http = new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(20) };
     private readonly IPluginLog log;
     private readonly ITextureProvider textureProvider;
     private readonly CancellationTokenSource cts = new();

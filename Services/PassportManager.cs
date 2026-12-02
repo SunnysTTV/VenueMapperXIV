@@ -124,6 +124,27 @@ public sealed class PassportManager
         return true;
     }
 
+    public static readonly TimeSpan NewFor = TimeSpan.FromDays(14);
+
+    public bool TrackNewVenues(IReadOnlyList<Venue> all)
+    {
+        var seen = config.VenueFirstSeen;
+        var firstRun = seen.Count == 0;
+        var stamp = firstRun ? DateTime.MinValue : DateTime.Now;
+        var changed = false;
+        foreach (var v in all)
+        {
+            if (string.IsNullOrEmpty(v.VenueId) || seen.ContainsKey(v.VenueId)) continue;
+            seen[v.VenueId] = stamp;
+            changed = true;
+        }
+        if (changed) save();
+        return changed;
+    }
+
+    public bool IsNew(Venue venue)
+        => !venue.Closed && config.VenueFirstSeen.TryGetValue(venue.VenueId, out var first) && DateTime.Now - first < NewFor;
+
     public static int Visited(PassportBook book, IReadOnlyList<Venue> all)
         => all.Count(v => !v.Closed && book.Stamps.ContainsKey(v.VenueId));
 

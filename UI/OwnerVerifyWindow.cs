@@ -7,10 +7,11 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using VenueMapper.Models;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
-public class OwnerVerifyWindow : Window, IDisposable
+public class OwnerVerifyWindow : VmWindow, IDisposable
 {
     private readonly VenueMapperPlugin plugin;
 
@@ -24,10 +25,10 @@ public class OwnerVerifyWindow : Window, IDisposable
     private const double GrantedHold = 1.1;
     private const double DeniedHold = 3.5;
 
-    private const float Pad = 20f;
-    private const float ContentW = 200f;
-    private const float Radius = 36f;
-    private const float RingBlockHeight = Radius * 2f + 12f;
+    private static float Pad => Px(20f);
+    private static float ContentW => Px(200f);
+    private static float Radius => Px(36f);
+    private static float RingBlockHeight => Radius * 2f + Px(12f);
 
     public OwnerVerifyWindow(VenueMapperPlugin plugin)
         : base("OwnerVerifyScan##OwnerVerify",
@@ -54,17 +55,17 @@ public class OwnerVerifyWindow : Window, IDisposable
         var spacingY = ImGui.GetStyle().ItemSpacing.Y;
         var hintLines = phase == Phase.Denied ? UIConstants.WrapText(Lang.OwnerVerifyDeniedHint, ContentW).Count : 0;
         var hintBlockH = hintLines > 0 ? lineH * hintLines + spacingY * (hintLines - 1) : 0f;
-        return lineH + spacingY * 2 + RingBlockHeight + spacingY + lineH + 6f
+        return lineH + spacingY * 2 + RingBlockHeight + spacingY + lineH + Px(6f)
              + (phase == Phase.Denied ? spacingY + hintBlockH : 0f);
     }
 
-    public override void PreDraw()
+    protected override void OnPreDraw()
     {
-        Size = new Vector2(ContentW + Pad * 2f, ContentHeight() + Pad * 2f);
+        Size = new Vector2(ContentW + Pad * 2f, ContentHeight() + Pad * 2f) / Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
 
         ImGui.PushStyleColor(ImGuiCol.WindowBg, UIConstants.WithAlpha(UIConstants.Background, 0.55f));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 24f);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, Px(24f));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Pad, Pad));
 
         var vp = ImGui.GetMainViewport();
@@ -72,7 +73,7 @@ public class OwnerVerifyWindow : Window, IDisposable
         ImGui.SetNextWindowPos(pos, ImGuiCond.Always, new Vector2(0.5f, 0f));
     }
 
-    public override void PostDraw()
+    protected override void OnPostDraw()
     {
         ImGui.PopStyleVar(3);
         ImGui.PopStyleColor(1);
@@ -231,9 +232,9 @@ public class OwnerVerifyWindow : Window, IDisposable
 
     private static void DrawScanRing(float elapsed, Vector4 color, bool scanning, FontAwesomeIcon icon, Vector2 shakeOffset = default)
     {
-        const float radius = Radius;
+        var radius = Radius;
         var cx = ContentCenterX();
-        var cy = ImGui.GetCursorScreenPos().Y + radius + 6f;
+        var cy = ImGui.GetCursorScreenPos().Y + radius + Px(6f);
         var layoutCenter = new Vector2(cx, cy);
         ImGui.Dummy(new Vector2(ImGui.GetContentRegionAvail().X, RingBlockHeight));
 
@@ -241,23 +242,23 @@ public class OwnerVerifyWindow : Window, IDisposable
 
         var dl = ImGui.GetWindowDrawList();
 
-        dl.AddCircle(center, radius, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(color, 0.35f)), 64, 1.5f);
+        dl.AddCircle(center, radius, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(color, 0.35f)), 64, Px(1.5f));
 
         if (scanning)
         {
             const float arcSpan = 1.7f;
             var start = elapsed * 2.6f;
             dl.PathArcTo(center, radius, start, start + arcSpan, 48);
-            dl.PathStroke(ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(color, 0.9f)), ImDrawFlags.None, 3f);
+            dl.PathStroke(ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(color, 0.9f)), ImDrawFlags.None, Px(3f));
         }
         else
         {
-            dl.AddCircle(center, radius, ImGui.ColorConvertFloat4ToU32(color), 64, 3f);
+            dl.AddCircle(center, radius, ImGui.ColorConvertFloat4ToU32(color), 64, Px(3f));
         }
 
-        var iconFont = UiBuilder.IconFont;
+        var iconFont = UiScale.IconFont;
         var iconStr = icon.ToIconString();
-        var iconSize = 26f;
+        var iconSize = Px(26f);
         var scale = iconSize / iconFont.FontSize;
 
         Vector2 glyphMin, glyphMax;

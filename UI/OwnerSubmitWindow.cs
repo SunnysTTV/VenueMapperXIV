@@ -7,6 +7,7 @@ using Dalamud.Interface.Utility.Raii;
 using Dalamud.Bindings.ImGui;
 using VenueMapper.Models;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
@@ -46,6 +47,10 @@ public class OwnerSubmitWindow : HudWindow, IDisposable
     private readonly List<RuleEntry> rulesDe = new();
     private const int MaxRules = 6;
     private const int MaxRuleLength = 90;
+
+    private bool livePreview = true;
+    private string previewSignature = "";
+    private double previewCheckedAt = -1;
 
     private bool copied;
     private double copiedTime;
@@ -101,13 +106,13 @@ public class OwnerSubmitWindow : HudWindow, IDisposable
     public bool CanLoadCurrentVenue()
     {
         var config = plugin.ConfigManager.Config;
-        return config != null && plugin.PositionTracker.GetVenueAtCurrentPlotIncludingGarden(config) != null;
+        return config != null && plugin.PositionTracker.GetRealVenueHere(config) != null;
     }
 
     public void LoadCurrentVenue()
     {
         var config = plugin.ConfigManager.Config;
-        var venue = config != null ? plugin.PositionTracker.GetVenueAtCurrentPlotIncludingGarden(config) : null;
+        var venue = config != null ? plugin.PositionTracker.GetRealVenueHere(config) : null;
         if (venue == null) return;
 
         loadedVenueId = venue.VenueId;
@@ -201,14 +206,62 @@ public class OwnerSubmitWindow : HudWindow, IDisposable
 
     private bool IdentityKnown() => isUpdateMode;
 
+    public override void OnClose()
+    {
+        plugin.PositionTracker.SetPreviewVenue(this, null);
+        previewSignature = "";
+    }
+
+    private bool PreviewReady()
+        => selectedServer.Length > 0 && int.TryParse(ward, out var w) && w > 0 && int.TryParse(plot, out var p) && p > 0;
+
+    private void UpdateLivePreview()
+    {
+        var tracker = plugin.PositionTracker;
+        if (!livePreview || !PreviewReady())
+        {
+            if (previewSignature.Length > 0)
+            {
+                tracker.SetPreviewVenue(this, null);
+                previewSignature = "";
+            }
+            return;
+        }
+
+        var now = ImGui.GetTime();
+        if (now - previewCheckedAt < 0.2) return;
+        previewCheckedAt = now;
+
+        var json = FormatJson();
+        if (json == previewSignature) return;
+        previewSignature = json;
+        var venue = Newtonsoft.Json.JsonConvert.DeserializeObject<Venue>(json);
+        if (venue == null) return;
+        if (string.IsNullOrWhiteSpace(venue.VenueId)) venue.VenueId = "preview";
+        if (string.IsNullOrWhiteSpace(venue.Name)) venue.Name = Lang.LivePreview;
+        ConfigManager.NormalizeVenue(venue);
+        tracker.SetPreviewVenue(this, venue);
+    }
+
+    private void DrawLivePreview()
+    {
+        var (status, color) = !PreviewReady() ? (Lang.LivePreviewNeedsPlot, UIConstants.TextMuted)
+            : plugin.PositionTracker.IsAtPreviewVenue ? (Lang.LivePreviewHere, UIConstants.Success)
+            : (Lang.LivePreviewGoHouse, UIConstants.TextMuted);
+        DrawLivePreviewBar(ref livePreview, status, color);
+    }
+
     protected override void DrawBody()
     {
+        UpdateLivePreview();
         using (ImRaii.TextWrapPos(0))
             ImGui.TextColored(UIConstants.TextMuted, isUpdateMode ? Lang.UpdateVenueDesc : Lang.OwnerDesc);
         ImGui.Spacing();
+        DrawLivePreview();
+        ImGui.Spacing();
 
         var showCopied = copied && ImGui.GetTime() - copiedTime < 3.0;
-        var bottomReserve = showCopied ? ImGui.GetTextLineHeightWithSpacing() + 4f : 0f;
+        var bottomReserve = showCopied ? ImGui.GetTextLineHeightWithSpacing() + Px(4f) : 0f;
 
         using (var tabBar = ImRaii.TabBar("##ownerTabs"))
         {
@@ -286,13 +339,13 @@ public class OwnerSubmitWindow : HudWindow, IDisposable
         if (UIConstants.StyledCombo("##district", Districts, ref districtIndex, ImGui.GetContentRegionAvail().X))
             AutoDetectHouseSizeFromPlot();
 
-        var halfW = (ImGui.GetContentRegionAvail().X - 8) / 2f;
+        var halfW = (ImGui.GetContentRegionAvail().X - Px(8)) / 2f;
         ImGui.TextColored(UIConstants.TextSecondary, Lang.Ward);
-        ImGui.SameLine(halfW + 8);
+        ImGui.SameLine(halfW + Px(8));
         ImGui.TextColored(UIConstants.TextSecondary, Lang.Plot);
         ImGui.SetNextItemWidth(halfW);
         ImGui.InputTextWithHint("##ward", "1-30", ref ward, 8);
-        ImGui.SameLine(0, 8);
+        ImGui.SameLine(0, Px(8));
         ImGui.SetNextItemWidth(halfW);
         if (ImGui.InputTextWithHint("##plot", "1-60", ref plot, 8))
             AutoDetectHouseSizeFromPlot();
@@ -324,22 +377,22 @@ public class OwnerSubmitWindow : HudWindow, IDisposable
             var flags = ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoAlpha | ImGuiColorEditFlags.NoLabel;
             if (ImGui.ColorEdit3($"##{label}Pick", ref vec, flags))
                 hex = $"#{(int)(vec.X * 255):x2}{(int)(vec.Y * 255):x2}{(int)(vec.Z * 255):x2}";
-            ImGui.SameLine(0, 2);
-            ImGui.SetNextItemWidth(60);
+            ImGui.SameLine(0, Px(2));
+            ImGui.SetNextItemWidth(Px(60));
             if (ImGui.InputText($"##{label}Hex", ref hex, 8))
             {
                 var h = hex.TrimStart('#');
                 if (h.Length == 6 && int.TryParse(h, System.Globalization.NumberStyles.HexNumber, null, out var c))
                     vec = new Vector3((c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f);
             }
-            ImGui.SameLine(0, 2);
+            ImGui.SameLine(0, Px(2));
             ImGui.TextColored(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.5f), label);
         }
 
         ColorField(Lang.ColorPrimary, ref colPriVec, ref colorPrimary);
-        ImGui.SameLine(0, 8);
+        ImGui.SameLine(0, Px(8));
         ColorField(Lang.ColorAccent, ref colAccVec, ref colorAccent);
-        ImGui.SameLine(0, 8);
+        ImGui.SameLine(0, Px(8));
         ColorField(Lang.ColorSecondary, ref colSecVec, ref colorSecondary);
     }
 
@@ -395,10 +448,10 @@ public class OwnerSubmitWindow : HudWindow, IDisposable
                 rule.IconIndex = (rule.IconIndex + 1) % HouseRuleIcons.Keys.Length;
             if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
                 rule.IconIndex = (rule.IconIndex + HouseRuleIcons.Keys.Length - 1) % HouseRuleIcons.Keys.Length;
-            ImGui.SameLine(0, 6f);
-            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - frameH - 6f);
+            ImGui.SameLine(0, Px(6f));
+            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - frameH - Px(6f));
             ImGui.InputTextWithHint("##ruleText", Lang.RuleTextHint, ref rule.Text, MaxRuleLength);
-            ImGui.SameLine(0, 6f);
+            ImGui.SameLine(0, Px(6f));
             if (UIConstants.AccentButton("X##ruleDel", UIConstants.Danger, frameH))
                 remove = i;
         }
@@ -414,9 +467,9 @@ public class OwnerSubmitWindow : HudWindow, IDisposable
         var clicked = ImGui.InvisibleButton(id, new Vector2(size));
         var hovered = ImGui.IsItemHovered();
         var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(pos, pos + new Vector2(size), ImGui.ColorConvertFloat4ToU32(hovered ? UIConstants.Hover : UIConstants.WithAlpha(UIConstants.CardBackground, 0.9f)), 3f);
-        dl.AddRect(pos, pos + new Vector2(size), ImGui.ColorConvertFloat4ToU32(UIConstants.GlowDim), 3f, ImDrawFlags.None, 1f);
-        UIConstants.DrawIconCentered(dl, Dalamud.Interface.UiBuilder.IconFont.FontSize * 0.8f, pos + new Vector2(size / 2f), icon,
+        dl.AddRectFilled(pos, pos + new Vector2(size), ImGui.ColorConvertFloat4ToU32(hovered ? UIConstants.Hover : UIConstants.WithAlpha(UIConstants.CardBackground, 0.9f)), Px(3f));
+        dl.AddRect(pos, pos + new Vector2(size), ImGui.ColorConvertFloat4ToU32(UIConstants.GlowDim), Px(3f), ImDrawFlags.None, Px(1f));
+        UIConstants.DrawIconCentered(dl, UiScale.SizeOf(UiScale.IconFont) * 0.8f, pos + new Vector2(size / 2f), icon,
             ImGui.ColorConvertFloat4ToU32(UIConstants.Accent));
         if (hovered)
             ImGui.SetTooltip(Lang.RuleIconTip);
@@ -645,7 +698,7 @@ public class OwnerSubmitWindow : HudWindow, IDisposable
     private static IDisposable FieldStyle() => UIConstants.Scope(
         ImRaii.PushColor(ImGuiCol.FrameBg, UIConstants.WithAlpha(UIConstants.CardBackground, 0.9f))
               .Push(ImGuiCol.Border, UIConstants.GlowDim),
-        ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f));
+        ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, Px(1f)));
 
     private static void Field(string label, ref string value, string hint)
     {

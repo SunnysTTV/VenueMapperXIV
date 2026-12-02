@@ -1,4 +1,5 @@
 using System;
+using System.Net;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -26,12 +27,13 @@ public class XivVenuesService : IDisposable
     private volatile Dictionary<string, string?> bannerById = new();
 
     private DateTime lastFetch = DateTime.MinValue;
+    private DateTime retryAt = DateTime.MinValue;
     private int fetching;
 
     public XivVenuesService(IPluginLog log, string configDirectory)
     {
         this.log = log;
-        http = new HttpClient();
+        http = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All });
         http.Timeout = TimeSpan.FromSeconds(20);
 
         Directory.CreateDirectory(configDirectory);
@@ -56,7 +58,7 @@ public class XivVenuesService : IDisposable
     public void RequestSchedule(string venueId = "")
     {
         if (cts.IsCancellationRequested) return;
-        if ((DateTime.UtcNow - lastFetch).TotalMinutes < CacheTtlMinutes) return;
+        if ((DateTime.UtcNow - lastFetch).TotalMinutes < CacheTtlMinutes || DateTime.UtcNow < retryAt) return;
         if (Interlocked.CompareExchange(ref fetching, 1, 0) != 0) return;
         _ = FetchAllAsync();
     }
@@ -74,7 +76,7 @@ public class XivVenuesService : IDisposable
             scheduleById = disk.Schedules ?? new();
             bannerById = disk.Banners ?? new();
             lastFetch = disk.FetchedAt.Kind == DateTimeKind.Local ? disk.FetchedAt.ToUniversalTime() : disk.FetchedAt;
-            log.Information($"[XIVVenues] Loaded {scheduleById.Count} schedules / {bannerById.Count} banners from disk cache (fetched {lastFetch:u})");
+            log.Debug($"[XIVVenues] Loaded {scheduleById.Count} schedules / {bannerById.Count} banners from disk cache (fetched {lastFetch:u})");
         }
         catch (Exception ex)
         {
@@ -99,11 +101,19 @@ public class XivVenuesService : IDisposable
     {
         try
         {
-            log.Information("[XIVVenues] Fetching full venue list");
+            log.Debug("[XIVVenues] Fetching full venue list");
             using var response = await http.GetAsync(ListUrl, cts.Token);
             if (!response.IsSuccessStatusCode)
             {
                 log.Warning($"[XIVVenues] list fetch: HTTP {response.StatusCode}");
+                if ((int)response.StatusCode == 429 || response.Headers.RetryAfter != null)
+                {
+                    var wait = PartakeApiService.RetryAfter(response.Headers.RetryAfter, DateTimeOffset.UtcNow);
+                    if (response.Headers.RetryAfter == null && wait < TimeSpan.FromMinutes(CacheTtlMinutes))
+                        wait = TimeSpan.FromMinutes(CacheTtlMinutes);
+                    retryAt = DateTime.UtcNow + wait;
+                    log.Warning($"[XIVVenues] Rate limited, waiting {wait.TotalMinutes:0.#} min");
+                }
 
                 lastFetch = DateTime.UtcNow;
                 return;

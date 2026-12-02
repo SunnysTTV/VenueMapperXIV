@@ -80,7 +80,7 @@ public class EasterEggManager
         state.DiscoveredAt = DateTime.Now;
         config.Save();
 
-        log.Information($"[VenueMapper/EasterEgg] Unlocked: {id}");
+        log.Debug($"[VenueMapper/EasterEgg] Unlocked: {id}");
         OnUnlocked?.Invoke(id);
 
         if (EasterEggIds.All.All(IsDiscovered))

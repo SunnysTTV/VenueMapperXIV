@@ -47,7 +47,7 @@ public class LifestreamService : IDisposable
     {
         this.log = log;
 
-        log.Information("[VenueMapper/LS] Registering IPC subscribers...");
+        log.Debug("[VenueMapper/LS] Registering IPC subscribers...");
         isBusyGate      = pi.GetIpcSubscriber<bool>("Lifestream.IsBusy");
         buildEntryGate  = pi.GetIpcSubscriber<string, string, string, string, bool, bool, AddressBookEntry>("Lifestream.BuildAddressBookEntry");
         goToHousingGate      = pi.GetIpcSubscriber<AddressBookEntry, object>("Lifestream.GoToHousingAddress");
@@ -57,7 +57,7 @@ public class LifestreamService : IDisposable
         executeCommandGate   = pi.GetIpcSubscriber<string, object>("Lifestream.ExecuteCommand");
         houseEnterErrorGate  = pi.GetIpcSubscriber<object>("Lifestream.OnHouseEnterError");
         houseEnterErrorGate.Subscribe(OnHouseEnterError);
-        log.Information("[VenueMapper/LS] IPC subscribers created.");
+        log.Debug("[VenueMapper/LS] IPC subscribers created.");
     }
 
     private void OnHouseEnterError()
@@ -152,17 +152,17 @@ public class LifestreamService : IDisposable
             return false;
         }
 
-        log.Information($"[VenueMapper/LS] Parsed -> world='{worldName}', city='{cityName}', ward={ward}, plot={plot}");
+        log.Debug($"[VenueMapper/LS] Parsed -> world='{worldName}', city='{cityName}', ward={ward}, plot={plot}");
 
         try
         {
-            log.Information($"[VenueMapper/LS] BuildAddressBookEntry('{worldName}', '{cityName}', '{ward}', '{plot}', false, false)");
+            log.Debug($"[VenueMapper/LS] BuildAddressBookEntry('{worldName}', '{cityName}', '{ward}', '{plot}', false, false)");
             var entry = buildEntryGate.InvokeFunc(worldName, cityName, ward.ToString(), plot.ToString(), false, false);
-            log.Information($"[VenueMapper/LS] Entry: world={entry.World}, city={entry.City}, ward={entry.Ward}, plot={entry.Plot}");
-            log.Information("[VenueMapper/LS] Calling GoToHousingAddress...");
+            log.Debug($"[VenueMapper/LS] Entry: world={entry.World}, city={entry.City}, ward={entry.Ward}, plot={entry.Plot}");
+            log.Debug("[VenueMapper/LS] Calling GoToHousingAddress...");
             goToHousingGate.InvokeAction(entry);
             lastNavigateAt = DateTime.Now;
-            log.Information("[VenueMapper/LS] GoToHousingAddress OK.");
+            log.Debug("[VenueMapper/LS] GoToHousingAddress OK.");
             return true;
         }
         catch (IpcNotReadyError)
@@ -183,7 +183,7 @@ public class LifestreamService : IDisposable
         {
             log.Information($"[VenueMapper/LS] AetheryteTeleport('{cityName}')");
             var ok = aetheryteTeleportGate.InvokeFunc(cityName);
-            log.Information($"[VenueMapper/LS] AetheryteTeleport returned: {ok}");
+            log.Debug($"[VenueMapper/LS] AetheryteTeleport returned: {ok}");
             if (ok) return true;
         }
         catch (Exception ex)
@@ -201,7 +201,7 @@ public class LifestreamService : IDisposable
         try
         {
             var ok = teleportGate.InvokeFunc(aetheryteId, 0);
-            log.Information($"[VenueMapper/LS] Teleport returned: {ok}");
+            log.Debug($"[VenueMapper/LS] Teleport returned: {ok}");
             return ok;
         }
         catch (Exception ex)

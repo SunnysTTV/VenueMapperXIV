@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
@@ -49,14 +50,14 @@ public static class HackerModeOverlay
             var elapsed = ImGui.GetTime() - hackerModeStart;
 
             FillFrame(dl, winMin, winMax, frameCut, ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0.02f, 0f, 0.9f)));
-            DrawMatrixRain(dl, winMin + new Vector2(frameCut * 0.5f, 2f), winMax - new Vector2(frameCut * 0.5f, 2f), green, 0.16f);
+            DrawMatrixRain(dl, winMin + new Vector2(frameCut * 0.5f, Px(2f)), winMax - new Vector2(frameCut * 0.5f, Px(2f)), green, 0.16f);
             DrawHackerTitle(dl, winMin, winSz.X, green, ref hackerTitleLoopStart, windowName, titleH, titleInsetX, titleTop);
 
             var glitchOffset = Vector2.Zero;
             if (Rng.NextDouble() < 0.04)
                 glitchOffset = new Vector2(Rng.Next(-3, 4), 0);
 
-            var lineY = winMin.Y + titleTop + titleH + 10 + glitchOffset.Y;
+            var lineY = winMin.Y + titleTop + titleH + Px(10) + glitchOffset.Y;
             const double charsPerSecond = 70.0;
             var budget = elapsed * charsPerSecond;
 
@@ -66,22 +67,22 @@ public static class HackerModeOverlay
                 budget -= line.Length + 2;
                 var shown = line[..Math.Max(0, take)];
                 if (shown.Length > 0)
-                    dl.AddText(new Vector2(winMin.X + 14 + glitchOffset.X, lineY), ImGui.ColorConvertFloat4ToU32(green), shown);
+                    dl.AddText(new Vector2(winMin.X + Px(14) + glitchOffset.X, lineY), ImGui.ColorConvertFloat4ToU32(green), shown);
                 lineY += 18;
                 if (take < line.Length) break;
             }
 
             if ((int)(elapsed * 2) % 2 == 0)
-                dl.AddText(new Vector2(winMin.X + 14, lineY), ImGui.ColorConvertFloat4ToU32(green), "_");
+                dl.AddText(new Vector2(winMin.X + Px(14), lineY), ImGui.ColorConvertFloat4ToU32(green), "_");
         }
         else
         {
-            DrawMatrixRain(dl, winMin + new Vector2(frameCut * 0.5f, 2f), winMax - new Vector2(frameCut * 0.5f, 2f), green, 0.18f);
+            DrawMatrixRain(dl, winMin + new Vector2(frameCut * 0.5f, Px(2f)), winMax - new Vector2(frameCut * 0.5f, Px(2f)), green, 0.18f);
             DrawHackerTitle(dl, winMin, winSz.X, green, ref hackerTitleLoopStart, windowName, titleH, titleInsetX, titleTop);
-            const float scanSpacing = 4f;
+            var scanSpacing = Px(4f);
             var scanCol = ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(green, 0.035f));
             for (var y = winMin.Y; y < winMax.Y; y += scanSpacing)
-                dl.AddLine(new Vector2(winMin.X, y), new Vector2(winMax.X, y), scanCol, 1f);
+                dl.AddLine(new Vector2(winMin.X, y), new Vector2(winMax.X, y), scanCol, Px(1f));
 
             var border = ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(green, 0.5f));
             if (frameCut > 0f)
@@ -91,7 +92,7 @@ public static class HackerModeOverlay
             }
             else
             {
-                dl.AddRect(winMin, winMax, border, 0f, ImDrawFlags.None, 1.5f);
+                dl.AddRect(winMin, winMax, border, 0f, ImDrawFlags.None, Px(1.5f));
             }
         }
 
@@ -145,8 +146,8 @@ public static class HackerModeOverlay
         var take = Math.Clamp((int)(typeT * displayTitle.Length), 0, displayTitle.Length);
         var shown = displayTitle[..take];
 
-        var bandMin = new Vector2(winMin.X + MathF.Max(0f, insetX - 6f), winMin.Y + top);
-        dl.AddRectFilled(bandMin, new Vector2(winMin.X + winWidth - 2f, bandMin.Y + titleBarHeight),
+        var bandMin = new Vector2(winMin.X + MathF.Max(0f, insetX - Px(6f)), winMin.Y + top);
+        dl.AddRectFilled(bandMin, new Vector2(winMin.X + winWidth - Px(2f), bandMin.Y + titleBarHeight),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Accent, 0.18f)));
 
         var textPos = new Vector2(winMin.X + insetX, bandMin.Y + (titleBarHeight - ImGui.GetTextLineHeight()) * 0.5f);

@@ -12,6 +12,9 @@ public static class ChangelogData
 {
     public static string CurrentLanguage { get; set; } = "EN";
 
+    public static bool IsTestingBuild
+        => VenueMapperPlugin.PluginInterface.IsTesting || (Assembly.GetExecutingAssembly().GetName().Version?.Revision ?? 0) > 0;
+
     public static string PluginVersion
     {
         get
@@ -26,10 +29,22 @@ public static class ChangelogData
         "v0.5.8",
     };
 
+    public static readonly HashSet<string> TestingVersions = new()
+    {
+        "v0.6.0.7",
+        "v0.6.0.6",
+        "v0.6.0.5",
+        "v0.6.0.4",
+        "v0.6.0.3",
+        "v0.6.0.2",
+        "v0.6.0.1",
+    };
+
     public static readonly HashSet<string> HighlightVersions = new()
     {
         "v0.5.9",
         "v0.6.0",
+        "v0.6.1",
     };
 
     public static Version ParseVersion(string? version)
@@ -37,6 +52,30 @@ public static class ChangelogData
         var s = (version ?? "").Trim().TrimStart('v', 'V');
         if (!Version.TryParse(s, out var v)) return new Version(0, 0, 0, 0);
         return new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
+    }
+
+    public static string? ReleaseOf(string testingVersion)
+    {
+        var v = ParseVersion(testingVersion);
+        return Versions.Select(x => x.Ver)
+            .Where(x => !TestingVersions.Contains(x) && ParseVersion(x) > v)
+            .OrderBy(ParseVersion)
+            .FirstOrDefault();
+    }
+
+    public static List<string> TestingIncludedIn(string releaseVersion)
+    {
+        if (TestingVersions.Contains(releaseVersion)) return new List<string>();
+        var release = ParseVersion(releaseVersion);
+        var previous = Versions.Select(x => x.Ver)
+            .Where(x => !TestingVersions.Contains(x) && ParseVersion(x) < release)
+            .Select(ParseVersion)
+            .DefaultIfEmpty(new Version(0, 0, 0, 0))
+            .Max()!;
+        return Versions.Select(x => x.Ver)
+            .Where(x => TestingVersions.Contains(x) && ParseVersion(x) is var p && p > previous && p < release)
+            .OrderBy(ParseVersion)
+            .ToList();
     }
 
     public static bool CrossedAny(IEnumerable<string> versions, string? fromVersion, string toVersion)
@@ -48,6 +87,14 @@ public static class ChangelogData
 
     public static readonly (string Ver, string Date)[] Versions =
     [
+        ("v0.6.1",   "Dec 1, 2026"),
+        ("v0.6.0.7", "Nov 26, 2026"),
+        ("v0.6.0.6", "Nov 25, 2026"),
+        ("v0.6.0.5", "Nov 24, 2026"),
+        ("v0.6.0.4", "Nov 18, 2026"),
+        ("v0.6.0.3", "Nov 16, 2026"),
+        ("v0.6.0.2", "Nov 16, 2026"),
+        ("v0.6.0.1", "Nov 16, 2026"),
         ("v0.6.0",   "Nov 14, 2026"),
         ("v0.5.9",   "Aug 7, 2026"),
         ("v0.5.8.1", "Jul 26, 2026"),
@@ -68,6 +115,187 @@ public static class ChangelogData
 
     public static readonly Dictionary<string, ChangelogSection[]> Changelogs = new()
     {
+        ["v0.6.1"] =
+        [
+            new("Display", "Darstellung",
+            [
+                new("ADDED",   "Interface size from 50 to 150 percent in the new Display settings, on top of the Dalamud scale. It switches right away without blurry text",
+                                "UI-Größe von 50 bis 150 Prozent in den neuen Darstellungs-Einstellungen, zusätzlich zur Dalamud-Skalierung. Sie wechselt sofort und ohne verschwommenen Text"),
+                new("ADDED",   "Seasonal decoration in the window background for holidays and the plugin birthday: snowflakes and snow drifts, a moon with bats and pumpkins, fireworks, cherry blossoms, painted eggs and balloons. Automatic by date, off or a theme of your choice, animated or still",
+                                "Saison-Deko im Fensterhintergrund zu Feiertagen und zum Plugin-Geburtstag: Schneeflocken und Schneehügel, Mond mit Fledermäusen und Kürbissen, Feuerwerk, Kirschblüten, bemalte Eier und Ballons. Automatisch nach Datum, aus oder ein Theme nach Wahl, animiert oder statisch"),
+                new("ADDED",   "Time settings: 12h or 24h (automatic follows Windows), server time, local time or both, and relative times like in 2 h",
+                                "Zeit-Einstellungen: 12h oder 24h (automatisch nach Windows), Serverzeit, Lokalzeit oder beides, dazu relative Zeiten wie in 2 Std."),
+                new("CHANGED", "The house rules pill in the map header is smaller and shows only the number",
+                                "Die Hausregeln-Pill im Karten-Header ist kleiner und zeigt nur noch die Anzahl"),
+            ]),
+            new("Events", "Events",
+            [
+                new("IMPROVED", "Event cards all have the same size with the title, the address and the time with the venue. A small badge shows how soon it starts or LIVE, and hovering shows the full details",
+                                "Event-Karten sind alle gleich groß mit Titel, Adresse und Uhrzeit samt Venue. Ein kleines Badge zeigt, wie bald es losgeht, oder LIVE, und beim Drüberfahren siehst du alle Details"),
+                new("CHANGED", "The next event in the venue details uses the same card as the Events tab",
+                                "Das nächste Event in den Venue-Details nutzt dieselbe Karte wie der Events-Tab"),
+                new("IMPROVED", "The directory shows the next event even when it is more than a week away",
+                                "Das Verzeichnis zeigt das nächste Event auch, wenn es mehr als eine Woche entfernt ist"),
+                new("IMPROVED", "Finished events disappear right away and the next event shows about a minute after the end",
+                                "Beendete Events verschwinden sofort und das nächste Event erscheint etwa eine Minute nach dem Ende"),
+                new("CHANGED", "When Partake is not reachable, the Events tab shows one message with one retry button instead of one per venue",
+                                "Ist Partake nicht erreichbar, zeigt der Events-Tab eine Meldung mit einem Retry-Knopf statt einer pro Venue"),
+            ]),
+            new("Venues & Festivals", "Venues & Festivals",
+            [
+                new("ADDED",   "Live preview for venue owners: while you add or edit your venue, the map, 3D markers, colors and house rules show your changes right away, only on your PC",
+                                "Live-Vorschau für Venue-Owner: Während du deine Venue anlegst oder bearbeitest, zeigen Karte, 3D-Marker, Farben und Hausregeln deine Änderungen sofort, nur auf deinem PC"),
+                new("ADDED",   "Live preview for festivals: stalls, houses and colors show right away at the festival area, even days before it starts",
+                                "Live-Vorschau für Festivals: Stände, Häuser und Farben erscheinen sofort am Festival-Ort, auch schon Tage vor dem Start"),
+                new("ADDED",   "Changed house rules show again on your next visit, even in once per venue mode, with new, changed and removed rules marked",
+                                "Geänderte Hausregeln erscheinen beim nächsten Besuch erneut, auch im Modus einmal pro Venue, mit markierten neuen, geänderten und entfernten Regeln"),
+                new("ADDED",   "Festivals link to their own page on the VenueMapper website, from the festival card or the right-click menu",
+                                "Festivals verlinken auf ihre eigene Seite auf der VenueMapper-Webseite, über die Festival-Karte oder das Rechtsklick-Menü"),
+                new("IMPROVED", "Chat links find venue names without tags, accents or spaces, in lower case or written together, plus more address forms",
+                                "Chat-Links finden Venue-Namen auch ohne Zusätze, Akzente oder Leerzeichen, kleingeschrieben oder zusammengeschrieben, dazu mehr Adress-Schreibweisen"),
+                new("FIXED",   "Chat links no longer break web links and skip closed venues",
+                                "Chat-Links machen keine Web-Links mehr kaputt und überspringen geschlossene Venues"),
+            ]),
+            new("General", "Allgemein",
+            [
+                new("ADDED",   "Update Notes have a Testing tab with all testing builds, how to get them and which regular release they went into",
+                                "Die Update Notes haben einen Testing-Tab mit allen Testversionen, wie man sie bekommt und in welche normale Version sie eingeflossen sind"),
+                new("ADDED",   "Export and import your favorites, hidden venues and settings as a short code or a .vmsettings file, with a preview and undo",
+                                "Favoriten, versteckte Venues und Einstellungen als kurzen Code oder .vmsettings-Datei exportieren und importieren, mit Vorschau und Rückgängig"),
+                new("ADDED",   "Notifications can be clicked: the update note opens the changelog, venue and festival notes open the map, the details or the festival, passport and Easter egg notes open the passport",
+                                "Benachrichtigungen sind klickbar: Der Update-Hinweis öffnet das Changelog, Venue- und Festival-Hinweise öffnen die Karte, die Details oder das Festival, Pass- und Easter-Egg-Hinweise öffnen den Pass"),
+                new("CHANGED", "Send Feedback in the About tab opens the new feedback page on the VenueMapper website",
+                                "Send Feedback im About-Tab öffnet die neue Feedback-Seite auf der VenueMapper-Webseite"),
+                new("FIXED",   "Passport stamps: the dots no longer overlap long names, and the passport in the Easter eggs tab no longer flickers in a small window",
+                                "Pass-Stempel: Die Punkte überdecken lange Namen nicht mehr, und der Pass im Easter-Egg-Tab flackert in einem kleinen Fenster nicht mehr"),
+            ]),
+            new("Performance", "Performance",
+            [
+                new("IMPROVED", "Partake events for all venues load in one or two requests instead of one per venue, and the plugin waits as long as Partake asks when it gets too many requests",
+                                "Partake-Events aller Venues laden mit ein oder zwei Anfragen statt einer pro Venue, und das Plugin wartet so lange, wie Partake es verlangt, wenn es zu viele Anfragen werden"),
+                new("IMPROVED", "Downloads are compressed, the FFXIVVenues list needs about 80 % less data, and the plugin waits when FFXIVVenues asks for it",
+                                "Downloads sind komprimiert, die FFXIVVenues-Liste braucht etwa 80 % weniger Daten, und das Plugin wartet, wenn FFXIVVenues darum bittet"),
+                new("IMPROVED", "Fewer stutters: game data loads at startup, the plugin prepares its code in the background and builds marker pictures over a few frames",
+                                "Weniger Ruckler: Spieldaten werden beim Start geladen, das Plugin bereitet seinen Code im Hintergrund vor und baut Marker-Bilder über mehrere Frames verteilt"),
+                new("CHANGED", "Quieter Dalamud log",
+                                "Leiseres Dalamud-Log"),
+            ]),
+        ],
+        ["v0.6.0.7"] =
+        [
+            new(null, null,
+            [
+                new("IMPROVED", "Partake events for all venues load in one or two requests instead of one per venue, and the plugin waits as long as Partake asks when it gets too many requests",
+                                "Partake-Events aller Venues laden mit ein oder zwei Anfragen statt einer pro Venue, und das Plugin wartet so lange, wie Partake es verlangt, wenn es zu viele Anfragen werden"),
+                new("IMPROVED", "Finished events disappear right away and the next event shows about a minute after the end",
+                                "Beendete Events verschwinden sofort und das nächste Event erscheint etwa eine Minute nach dem Ende"),
+                new("IMPROVED", "Downloads are compressed, the FFXIVVenues list needs about 80 % less data, and the plugin waits when FFXIVVenues asks for it",
+                                "Downloads sind komprimiert, die FFXIVVenues-Liste braucht etwa 80 % weniger Daten, und das Plugin wartet, wenn FFXIVVenues darum bittet"),
+                new("IMPROVED", "Fewer stutters after loading and when markers appear: the plugin prepares its code in the background and builds marker pictures over a few frames",
+                                "Weniger Ruckler nach dem Laden und wenn Marker erscheinen: Das Plugin bereitet seinen Code im Hintergrund vor und baut Marker-Bilder über mehrere Frames verteilt"),
+                new("CHANGED",  "The next event in the venue details uses the same card as the Events tab",
+                                "Das nächste Event in den Venue-Details nutzt dieselbe Karte wie der Events-Tab"),
+                new("CHANGED",  "Running events show LIVE like festivals instead of NOW",
+                                "Laufende Events zeigen LIVE wie Festivals statt NOW"),
+                new("CHANGED",  "When Partake is not reachable, the Events tab shows one message with one retry button instead of one per venue",
+                                "Ist Partake nicht erreichbar, zeigt der Events-Tab eine Meldung mit einem Retry-Knopf statt einer pro Venue"),
+                new("IMPROVED", "The orange testing markers are animated",
+                                "Die orangen Testing-Hinweise sind animiert"),
+                new("FIXED",    "Changing the interface size switches right away and text is no longer blurry for a moment",
+                                "Die Interface-Größe wechselt sofort und Text ist danach nicht mehr kurz verschwommen"),
+            ]),
+        ],
+        ["v0.6.0.6"] =
+        [
+            new(null, null,
+            [
+                new("IMPROVED", "Seasonal decoration is stronger and looks like the season: real snowflakes and snow drifts, a moon with bats and pumpkins, rising fireworks, cherry blossoms, painted eggs in the grass and birthday balloons",
+                                "Die Saison-Deko ist kräftiger und passt zur Jahreszeit: echte Schneeflocken und Schneehügel, Mond mit Fledermäusen und Kürbissen, aufsteigendes Feuerwerk, Kirschblüten, bemalte Eier im Gras und Geburtstagsballons"),
+                new("CHANGED",  "The Pride Month theme was removed",
+                                "Das Theme Pride-Monat wurde entfernt"),
+                new("IMPROVED", "Event cards all have the same size with the title, the address and the time with the venue, how soon it starts sits in a small badge and hovering shows the full details",
+                                "Event-Karten sind alle gleich groß mit Titel, Adresse und Uhrzeit samt Venue, wie bald es losgeht steht in einem kleinen Badge und beim Drüberfahren siehst du alle Details"),
+                new("CHANGED",  "Event pictures from Partake were removed from the Events tab",
+                                "Event-Bilder von Partake wurden aus dem Events-Tab entfernt"),
+            ]),
+        ],
+        ["v0.6.0.5"] =
+        [
+            new(null, null,
+            [
+                new("ADDED",    "Changed house rules show again on your next visit, even in once per venue mode, with new, changed and removed rules marked",
+                                "Geänderte Hausregeln erscheinen beim nächsten Besuch erneut, auch im Modus einmal pro Venue, mit markierten neuen, geänderten und entfernten Regeln"),
+                new("ADDED",    "Time settings: 12h or 24h (automatic follows Windows), server time, local time or both, and relative times like in 2 h",
+                                "Zeit-Einstellungen: 12h oder 24h (automatisch nach Windows), Serverzeit, Lokalzeit oder beides, dazu relative Zeiten wie in 2 Std."),
+                new("ADDED",    "Event pictures from Partake in the Events tab, can be turned off, events from NSFW venues show no picture unless you allow it",
+                                "Event-Bilder von Partake im Events-Tab, abschaltbar, Events von NSFW-Venues zeigen kein Bild, außer du erlaubst es"),
+                new("ADDED",    "Export and import your favorites, hidden venues and settings as a short code or a .vmsettings file, with a preview and undo",
+                                "Favoriten, versteckte Venues und Einstellungen als kurzen Code oder .vmsettings-Datei exportieren und importieren, mit Vorschau und Rückgängig"),
+                new("ADDED",    "Seasonal decoration in the window background for holidays and the plugin birthday, automatic by date, off or a theme of your choice, animated or still",
+                                "Saison-Deko im Fensterhintergrund zu Feiertagen und zum Plugin-Geburtstag, automatisch nach Datum, aus oder ein Theme nach Wahl, animiert oder statisch"),
+                new("ADDED",    "Festivals link to their own page on the VenueMapper website, from the festival card or the right-click menu",
+                                "Festivals verlinken auf ihre eigene Seite auf der VenueMapper-Webseite, über die Festival-Karte oder das Rechtsklick-Menü"),
+                new("CHANGED",  "Send Feedback in the About tab opens the new feedback page on the VenueMapper website",
+                                "Send Feedback im About-Tab öffnet die neue Feedback-Seite auf der VenueMapper-Webseite"),
+                new("CHANGED",  "Event cards show the time and how soon it starts next to the host",
+                                "Event-Karten zeigen die Uhrzeit und wie bald es losgeht neben dem Host"),
+            ]),
+        ],
+        ["v0.6.0.4"] =
+        [
+            new(null, null,
+            [
+                new("ADDED",    "Notifications can be clicked: the update note opens the changelog, venue and festival notes open the map, the details or the festival, passport and Easter egg notes open the passport",
+                                "Benachrichtigungen sind klickbar: Der Update-Hinweis öffnet das Changelog, Venue- und Festival-Hinweise öffnen die Karte, die Details oder das Festival, Pass- und Easter-Egg-Hinweise öffnen den Pass"),
+                new("FIXED",    "The passport in the Easter eggs tab no longer flickers and changes size in a small window",
+                                "Der Pass im Easter-Egg-Tab flackert in einem kleinen Fenster nicht mehr und ändert nicht ständig seine Größe"),
+            ]),
+        ],
+        ["v0.6.0.3"] =
+        [
+            new(null, null,
+            [
+                new("ADDED",    "Live preview for venue owners: while you add or edit your venue, the map, 3D markers, colors and house rules show your changes right away, only on your PC",
+                                "Live-Vorschau für Venue-Owner: Während du deine Venue anlegst oder bearbeitest, zeigen Karte, 3D-Marker, Farben und Hausregeln deine Änderungen sofort, nur auf deinem PC"),
+                new("ADDED",    "Live preview for festivals: stalls, houses and colors show right away at the festival area, even days before it starts",
+                                "Live-Vorschau für Festivals: Stände, Häuser und Farben erscheinen sofort am Festival-Ort, auch schon Tage vor dem Start"),
+                new("FIXED",    "A saved festival preview now also shows at the area before the festival starts",
+                                "Eine gespeicherte Festival-Vorschau erscheint jetzt auch vor dem Start am Festival-Ort"),
+            ]),
+        ],
+        ["v0.6.0.2"] =
+        [
+            new(null, null,
+            [
+                new("IMPROVED", "Chat links find longer venue names in lower case or written together without an extra word like venue or the server",
+                                "Chat-Links finden längere Venue-Namen auch kleingeschrieben oder zusammengeschrieben, ohne Zusatzwort wie Venue oder den Server"),
+                new("CHANGED",  "Testing builds are marked more clearly in the Update Notes and the About tab",
+                                "Testversionen sind in den Update Notes und im About-Tab deutlicher gekennzeichnet"),
+                new("CHANGED",  "The house rules pill in the map header is smaller and shows only the number",
+                                "Die Hausregeln-Pill im Karten-Header ist kleiner und zeigt nur noch die Anzahl"),
+            ]),
+        ],
+        ["v0.6.0.1"] =
+        [
+            new(null, null,
+            [
+                new("ADDED",    "New Display settings: interface size from 50 to 150 percent, on top of the Dalamud scale",
+                                "Neue Einstellungen „Darstellung“: UI-Größe von 50 bis 150 Prozent, zusätzlich zur Dalamud-Skalierung"),
+                new("IMPROVED", "Chat links find venue names without tags, accents or spaces, plus more address forms",
+                                "Chat-Links finden Venue-Namen auch ohne Zusätze, Akzente oder Leerzeichen, dazu mehr Adress-Schreibweisen"),
+                new("FIXED",    "Chat links no longer break web links and skip closed venues",
+                                "Chat-Links machen keine Web-Links mehr kaputt und überspringen geschlossene Venues"),
+                new("IMPROVED", "The directory shows the next event even when it is more than a week away",
+                                "Das Verzeichnis zeigt das nächste Event auch, wenn es mehr als eine Woche entfernt ist"),
+                new("FIXED",    "Passport stamps: the dots no longer overlap long names",
+                                "Pass-Stempel: Die Punkte überdecken lange Namen nicht mehr"),
+                new("IMPROVED", "Game data loads at startup to avoid a stutter when entering a house",
+                                "Spieldaten werden beim Start geladen, damit es beim Betreten eines Hauses nicht ruckelt"),
+                new("CHANGED",  "Quieter Dalamud log",
+                                "Leiseres Dalamud-Log"),
+            ]),
+        ],
+
         ["v0.6.0"] =
         [
             new("New Look", "Neuer Look",
@@ -143,8 +371,8 @@ public static class ChangelogData
                                  "Venues über Häusern: Im Wohngebiet bekommt jede Venue einen Marker über ihrem Haus, wie eine Kartenmarkierung in der Welt, mit Initialen, Name, Öffnungszeit und Entfernung. Er wird mit der Entfernung etwas größer"),
                 new("ADDED",    "Settings for venues above houses: all venues, open venues only, favorites only or off, and a range up to the whole ward you are in",
                                  "Einstellungen für Venues über Häusern: alle Venues, nur geöffnete, nur Favoriten oder aus, und eine Reichweite bis zum ganzen Bezirk, in dem du bist"),
-                new("ADDED",    "Test option: venues on the game map and minimap with their own goblet icon instead of the plot's house icon, as game markers, drawn over the map, or both",
-                                 "Testoption: Venues auf Spielkarte und Minikarte mit eigenem Kelch-Icon statt des Haus-Icons des Grundstücks, als Spiel-Marker, über die Karte gezeichnet, oder beides"),
+                new("ADDED",    "Venues on the game map and minimap with their own goblet icon instead of the plot's house icon, as game markers, drawn over the map, or both",
+                                 "Venues auf Spielkarte und Minikarte mit eigenem Kelch-Icon statt des Haus-Icons des Grundstücks, als Spiel-Marker, über die Karte gezeichnet, oder beides"),
                 new("ADDED",    "Find your way inside: click a service on the map and a line on the floor points you straight there, and over the stairs when the spot is on another floor. It stops by itself once you can see the spot. Pick an arrow, sparkles, a pulse or dots as animation, in one color or in the venue's colors",
                                  "Finde deinen Weg: Klick auf der Karte auf einen Service und eine Linie am Boden zeigt dir direkt den Weg, und über die Treppe, wenn die Stelle auf einer anderen Etage ist. Er endet von selbst, sobald du die Stelle sehen kannst. Als Animation gibt es Pfeil, Funkeln, Puls oder Punkte, in einer Farbe oder in den Farben der Venue"),
                 new("IMPROVED", "3D markers stay behind the game's own windows and dialogs, like the Yes/No questions",
@@ -196,8 +424,8 @@ public static class ChangelogData
             ]),
             new("Easter Eggs", "Easter Eggs",
             [
-                new("ADDED",    "Venue passport in the Easter eggs tab: every venue you go inside while it is open gets a stamp with its name around the ring, the date and number of visits, plus badges like Night owl or All 5 districts. Closed venues don't count. Stored only on your PC, per character",
-                                 "Venue-Pass im Easter-Eggs-Tab: Jede Venue, die du betrittst, während sie geöffnet hat, bekommt einen Stempel mit ihrem Namen im Ring, Datum und Anzahl der Besuche, dazu Abzeichen wie Nachteule oder Alle 5 Bezirke. Geschlossene Venues zählen nicht. Nur auf deinem PC gespeichert, pro Charakter"),
+                new("ADDED",    "Venue passport in the Easter eggs tab: every venue you go inside while it is open gets a stamp with its name around the ring, the date and number of visits, plus badges like Night owl or All 5 districts. Closed venues are greyed out and don't count, new venues in the list are tagged New for two weeks. Stored only on your PC, per character",
+                                 "Venue-Pass im Easter-Eggs-Tab: Jede Venue, die du betrittst, während sie geöffnet hat, bekommt einen Stempel mit ihrem Namen im Ring, Datum und Anzahl der Besuche, dazu Abzeichen wie Nachteule oder Alle 5 Bezirke. Geschlossene Venues sind ausgegraut und zählen nicht, neue Venues in der Liste tragen zwei Wochen lang ein Neu-Schild. Nur auf deinem PC gespeichert, pro Charakter"),
                 new("REMOVED",  "Two older easter eggs, to make room for the passport",
                                  "Zwei ältere Easter Eggs, um Platz für den Pass zu machen"),
             ]),

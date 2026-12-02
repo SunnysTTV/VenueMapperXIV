@@ -8,10 +8,11 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using VenueMapper.Models;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
-public class VenueDetailWindow : Window, IDisposable
+public class VenueDetailWindow : VmWindow, IDisposable
 {
     private readonly VenueMapperPlugin plugin;
     private Venue? venue;
@@ -38,15 +39,15 @@ public class VenueDetailWindow : Window, IDisposable
     public void Stage(Venue v, Vector2 size)
     {
         var viewport = ImGui.GetMainViewport().Size;
-        Position = Vector2.Max(Vector2.Zero, (viewport - size * ImGuiHelpers.GlobalScale) / 2f);
+        Position = Vector2.Max(Vector2.Zero, (viewport - size * UiScale.S) / 2f);
         PositionCondition = ImGuiCond.Always;
         Size = size;
         SizeCondition = ImGuiCond.Always;
         Open(v);
     }
 
-    public override void PreDraw() => UIConstants.PushWindowChrome(UIConstants.Glow);
-    public override void PostDraw() => UIConstants.PopWindowChrome();
+    protected override void OnPreDraw() => UIConstants.PushWindowChrome(UIConstants.Glow);
+    protected override void OnPostDraw() => UIConstants.PopWindowChrome();
 
     public ScreenRect LastRect { get; private set; }
 
@@ -70,6 +71,8 @@ public class VenueDetailWindow : Window, IDisposable
 
         try
         {
+            var winMin = ImGui.GetWindowPos();
+            SeasonDeco.Draw(ImGui.GetWindowDrawList(), winMin, winMin + ImGui.GetWindowSize(), ImGui.GetStyle().Alpha);
             using var scrollbar = UIConstants.ScrollbarStyle();
             using var childBg = ImRaii.PushColor(ImGuiCol.ChildBg, Vector4.Zero);
             using var child = ImRaii.Child("##venueDetailScroll", Vector2.Zero);
@@ -101,13 +104,13 @@ public class VenueDetailWindow : Window, IDisposable
         var venueAccent = v.Colors?.PrimaryVec ?? UIConstants.Accent;
         var dl = ImGui.GetWindowDrawList();
         var bannerMin = ImGui.GetCursorScreenPos();
-        var bannerMax = bannerMin + new Vector2(ImGui.GetContentRegionAvail().X, 118f);
+        var bannerMax = bannerMin + new Vector2(ImGui.GetContentRegionAvail().X, Px(118f));
         VenueBanner.Draw(plugin, v, dl, bannerMin, bannerMax);
 
-        const float avatarR = 22f;
-        var avatarOrigin = new Vector2(bannerMin.X + 10f, bannerMax.Y - avatarR - 4f);
+        var avatarR = Px(22f);
+        var avatarOrigin = new Vector2(bannerMin.X + Px(10f), bannerMax.Y - avatarR - Px(4f));
         var avatarCenter = avatarOrigin + new Vector2(avatarR, avatarR);
-        dl.AddCircleFilled(avatarCenter, avatarR + 2.5f, ImGui.ColorConvertFloat4ToU32(UIConstants.Background));
+        dl.AddCircleFilled(avatarCenter, avatarR + Px(2.5f), ImGui.ColorConvertFloat4ToU32(UIConstants.Background));
         if (logoTex != null)
         {
             var (uvMin, uvMax) = VenueBanner.CoverUv(logoTex, new Vector2(1f, 1f));
@@ -119,17 +122,17 @@ public class VenueDetailWindow : Window, IDisposable
             dl.AddCircleFilled(avatarCenter, avatarR, ImGui.ColorConvertFloat4ToU32(UIConstants.PanelRaised));
             UIConstants.DrawGem(dl, avatarCenter, avatarR * 0.45f, venueAccent);
         }
-        dl.AddCircle(avatarCenter, avatarR, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Trim, 0.9f)), 0, 1.5f);
+        dl.AddCircle(avatarCenter, avatarR, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Trim, 0.9f)), 0, Px(1.5f));
 
-        ImGui.Dummy(new Vector2(0, bannerMax.Y - bannerMin.Y - avatarR - 6f));
-        ImGui.SetCursorScreenPos(new Vector2(avatarOrigin.X + avatarR * 2 + 10, ImGui.GetCursorScreenPos().Y));
+        ImGui.Dummy(new Vector2(0, bannerMax.Y - bannerMin.Y - avatarR - Px(6f)));
+        ImGui.SetCursorScreenPos(new Vector2(avatarOrigin.X + avatarR * 2 + Px(10), ImGui.GetCursorScreenPos().Y));
         var sched = xivId != null ? plugin.XivVenues.GetSchedule(xivId) : null;
         var statusText = sched?.GetStatusText() ?? "";
 
         using (ImRaii.Group())
         {
             UIConstants.TextReadable(venueAccent, UIConstants.DisplayName(v.Name).ToUpperInvariant());
-            ImGui.SameLine(0, 6);
+            ImGui.SameLine(0, Px(6));
             var nsfwCol = v.Nsfw ? UIConstants.Danger : UIConstants.Success;
             ImGui.TextColored(nsfwCol, $"[{(v.Nsfw ? Lang.NsfwBadge : Lang.SfwBadge)}]");
 
@@ -152,7 +155,7 @@ public class VenueDetailWindow : Window, IDisposable
             if (!plugin.ScreenshotMode && v.OwnerIdHashes.Contains(myHash))
                 ImGui.TextColored(UIConstants.Glow, Lang.YouAreOwner);
         }
-        ImGui.SetCursorScreenPos(new Vector2(bannerMin.X, MathF.Max(avatarOrigin.Y + avatarR * 2, ImGui.GetItemRectMax().Y) + 6));
+        ImGui.SetCursorScreenPos(new Vector2(bannerMin.X, MathF.Max(avatarOrigin.Y + avatarR * 2, ImGui.GetItemRectMax().Y) + Px(6)));
 
         ImGui.Spacing();
         ImGui.Separator();
@@ -162,7 +165,7 @@ public class VenueDetailWindow : Window, IDisposable
         {
             if (string.IsNullOrEmpty(value)) return;
             ImGui.TextColored(UIConstants.TextSecondary, label);
-            ImGui.SameLine(120);
+            ImGui.SameLine(Px(120));
             ImGui.TextColored(UIConstants.TextPrimary, value);
         }
 
@@ -179,7 +182,7 @@ public class VenueDetailWindow : Window, IDisposable
         if (!string.IsNullOrEmpty(v.Address))
         {
             ImGui.Spacing();
-            var btnW = (ImGui.GetContentRegionAvail().X - 8) / 2f;
+            var btnW = (ImGui.GetContentRegionAvail().X - Px(8)) / 2f;
             if (UIConstants.AccentButton($"{Lang.Visit}##detailVisit", UIConstants.Glow, width: btnW))
             {
                 if (!plugin.Lifestream.IsLoaded)
@@ -193,17 +196,17 @@ public class VenueDetailWindow : Window, IDisposable
                         ok ? ToastKind.Success : ToastKind.Warning, 2.5);
                 }
             }
-            ImGui.SameLine(0, 8);
+            ImGui.SameLine(0, Px(8));
             if (UIConstants.AccentButton($"{Lang.CopyLifestreamAddress}##detailCopyLs", UIConstants.Accent, width: btnW))
             {
 
                 ImGui.SetClipboardText($"/li {v.Server} {district} {v.Ward} {v.Plot}");
                 plugin.Toasts.Show(Lang.ToastAddressCopied, ToastKind.Success, 2.0);
             }
-            var halfW = (ImGui.GetContentRegionAvail().X - 8) / 2f;
+            var halfW = (ImGui.GetContentRegionAvail().X - Px(8)) / 2f;
             if (UIConstants.AccentButton($"{Lang.ShowOnMap}##detailShowOnMap", UIConstants.Accent, width: halfW))
                 plugin.ShowVenueOnMap(v);
-            ImGui.SameLine(0, 8);
+            ImGui.SameLine(0, Px(8));
             if (UIConstants.AccentButton($"{Lang.Share}##detailShare", UIConstants.Accent, width: halfW))
                 ImGui.OpenPopup("##detailSharePopup");
             VenueShare.Popup(plugin, v, "##detailSharePopup");
@@ -219,7 +222,7 @@ public class VenueDetailWindow : Window, IDisposable
             {
                 if (floor.Services.Count == 0) continue;
                 ImGui.TextColored(UIConstants.Glow, VenueMapWindow.TranslateFloorName(floor.Name));
-                ImGui.SameLine(120);
+                ImGui.SameLine(Px(120));
                 var types = string.Join(", ", floor.Services.Select(s => VenueMapWindow.ChipLabel(s.Type)).Distinct());
                 ImGui.TextColored(UIConstants.TextPrimary, types);
             }
@@ -242,41 +245,7 @@ public class VenueDetailWindow : Window, IDisposable
             else if (events.Count > 0)
             {
                 var evt = events[0];
-                var title = EventsView.StripEmoji(evt.Title);
-                var isNow = evt.StartTime <= DateTime.UtcNow && evt.EndTime >= DateTime.UtcNow;
-                var accent = v.Colors?.PrimaryVec ?? UIConstants.Accent;
-
-                var cardDl = ImGui.GetWindowDrawList();
-                var cardMin = ImGui.GetCursorScreenPos();
-                var cardW = ImGui.GetContentRegionAvail().X;
-                const float cardH = 46f;
-                var cardMax = cardMin + new Vector2(cardW, cardH);
-                var cardBody = UIConstants.Vector4Lerp(UIConstants.Background, UIConstants.CardBackground, 0.75f);
-                UIConstants.DrawCardWithAccentBar(cardDl, cardMin, cardMax, cardBody, accent, UIConstants.ChipRounding);
-
-                var textX = cardMin.X + 12;
-                var lineH = ImGui.GetTextLineHeight();
-                cardDl.AddText(new Vector2(textX, cardMin.Y + 6),
-                    ImGui.ColorConvertFloat4ToU32(UIConstants.TextPrimary), title);
-
-                var dateText = $"{evt.StartTime.ToString("ddd, MMM d", Lang.Culture)} - {UIConstants.FormatServerTime(evt.StartTime)}";
-                cardDl.AddText(new Vector2(textX, cardMin.Y + 8 + lineH),
-                    ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.6f)), dateText);
-
-                if (isNow)
-                {
-                    var nowBadge = " NOW ";
-                    var nowSz = ImGui.CalcTextSize(nowBadge);
-                    var bx = cardMax.X - nowSz.X - 10;
-                    cardDl.AddRectFilled(new Vector2(bx - 2, cardMin.Y + 5), new Vector2(bx + nowSz.X + 2, cardMin.Y + 5 + nowSz.Y + 2),
-                        ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Warning, 0.25f)), UIConstants.ChipRounding);
-                    cardDl.AddRect(new Vector2(bx - 2, cardMin.Y + 5), new Vector2(bx + nowSz.X + 2, cardMin.Y + 5 + nowSz.Y + 2),
-                        ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Warning, 0.6f)), UIConstants.ChipRounding, ImDrawFlags.None, 1f);
-                    cardDl.AddText(new Vector2(bx, cardMin.Y + 6),
-                        ImGui.ColorConvertFloat4ToU32(UIConstants.Warning), nowBadge);
-                }
-
-                ImGui.Dummy(new Vector2(cardW, cardH));
+                EventsView.DrawEventCard(ImGui.GetWindowDrawList(), evt, v.Colors, v.Address);
                 ImGui.Spacing();
 
                 if (UIConstants.AccentButton($"{Lang.ViewPartake}##nextEvent", new Vector4(0.95f, 0.55f, 0.15f, 1f), width: -1))
@@ -310,7 +279,7 @@ public class VenueDetailWindow : Window, IDisposable
             ImGui.TextColored(UIConstants.TextSecondary, Lang.Links);
             ImGui.Spacing();
 
-            var pairW = (ImGui.GetContentRegionAvail().X - 8) / 2f;
+            var pairW = (ImGui.GetContentRegionAvail().X - Px(8)) / 2f;
 
             var linkEntries = new (string Label, string Url, Vector4 Col)[]
             {
@@ -326,7 +295,7 @@ public class VenueDetailWindow : Window, IDisposable
                 if (UIConstants.AccentButton($"{label}##detail_{label}", col, width: pairW))
                     UIConstants.OpenUrl(url);
                 if (i % 2 == 0 && i + 1 < linkEntries.Length)
-                    ImGui.SameLine(0, 8);
+                    ImGui.SameLine(0, Px(8));
             }
         }
     }

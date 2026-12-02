@@ -6,10 +6,11 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using VenueMapper.Models;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
-public class VenueQuickPopupWindow : Window, IDisposable
+public class VenueQuickPopupWindow : VmWindow, IDisposable
 {
     private readonly VenueMapperPlugin plugin;
     private Venue? venue;
@@ -29,14 +30,14 @@ public class VenueQuickPopupWindow : Window, IDisposable
         IsOpen = true;
     }
 
-    public override void PreDraw()
+    protected override void OnPreDraw()
     {
         UIConstants.PushWindowChrome();
 
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 16));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Px(10, 16));
     }
 
-    public override void PostDraw()
+    protected override void OnPostDraw()
     {
         ImGui.PopStyleVar();
         UIConstants.PopWindowChrome();
@@ -54,7 +55,7 @@ public class VenueQuickPopupWindow : Window, IDisposable
         var p = ImGui.GetCursorScreenPos();
         ImGui.GetWindowDrawList().AddLine(p, p + new Vector2(width, 0),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Glow, 0.15f)));
-        ImGui.Dummy(new Vector2(width, 1));
+        ImGui.Dummy(new Vector2(width, Px(1)));
         ImGui.Spacing();
     }
 
@@ -65,7 +66,7 @@ public class VenueQuickPopupWindow : Window, IDisposable
 
         var config = plugin.Configuration;
         var avail = ImGui.GetContentRegionAvail().X;
-        var iconFont = UiBuilder.IconFont;
+        var iconFont = UiScale.IconFont;
         var toggleW = UIConstants.ToggleWidth();
 
         DrawHeader(v, avail, iconFont);
@@ -113,8 +114,8 @@ public class VenueQuickPopupWindow : Window, IDisposable
 
         var copyLabel = $"{Lang.CopyAddress}##qpCopyAddr";
         var dirLabel = $"{Lang.Directory}##qpDirectory";
-        var btnW = Math.Max(ImGui.CalcTextSize(Lang.CopyAddress).X, ImGui.CalcTextSize(Lang.Directory).X) + 28f;
-        btnW = Math.Max(btnW, (avail - 8f) / 2f);
+        var btnW = Math.Max(ImGui.CalcTextSize(Lang.CopyAddress).X, ImGui.CalcTextSize(Lang.Directory).X) + Px(28f);
+        btnW = Math.Max(btnW, (avail - Px(8f)) / 2f);
 
         if (UIConstants.AccentButton(copyLabel, UIConstants.Accent, width: btnW))
         {
@@ -122,7 +123,7 @@ public class VenueQuickPopupWindow : Window, IDisposable
             ImGui.SetClipboardText($"{v.Name} // {v.Address}");
             plugin.Toasts.Show(Lang.ToastAddressCopied, ToastKind.Success, 2.0);
         }
-        ImGui.SameLine(0, 8);
+        ImGui.SameLine(0, Px(8));
         if (UIConstants.AccentButton(dirLabel, UIConstants.Accent, width: btnW))
         {
             plugin.VenueMapWindow.ShowDirectory();
@@ -130,25 +131,25 @@ public class VenueQuickPopupWindow : Window, IDisposable
         }
     }
 
-    private const float BoxSize = 30f;
-    private const float SwatchSize = 18f;
-    private const float SwatchGap = 12f;
+    private static float BoxSize => Px(30f);
+    private static float SwatchSize => Px(18f);
+    private static float SwatchGap => Px(12f);
 
     private void DrawHeader(Venue v, float avail, ImFontPtr iconFont)
     {
         var closeGlyph = FontAwesomeIcon.Times.ToIconString();
         float closeSize;
         using (ImRaii.PushFont(iconFont))
-            closeSize = ImGui.CalcTextSize(closeGlyph).X + 8f;
+            closeSize = ImGui.CalcTextSize(closeGlyph).X + Px(8f);
 
         DrawDoorBadge(iconFont);
-        ImGui.SameLine(BoxSize + 14f);
+        ImGui.SameLine(BoxSize + Px(14f));
 
         using (ImRaii.Group())
             DrawNameAndStatus(v);
 
-        const float minNameGap = 16f;
-        var nameGroupEndX = BoxSize + 14f + ImGui.GetItemRectSize().X;
+        var minNameGap = Px(16f);
+        var nameGroupEndX = BoxSize + Px(14f) + ImGui.GetItemRectSize().X;
         ImGui.SameLine(Math.Max(avail - closeSize, nameGroupEndX + minNameGap));
         using (ImRaii.PushColor(ImGuiCol.Button, Vector4.Zero)
                      .Push(ImGuiCol.ButtonHovered, UIConstants.WithAlpha(UIConstants.TextSecondary, 0.15f))
@@ -164,7 +165,7 @@ public class VenueQuickPopupWindow : Window, IDisposable
     private static void DrawDoorBadge(ImFontPtr iconFont)
     {
         var dl = ImGui.GetWindowDrawList();
-        var boxDrawMin = ImGui.GetCursorScreenPos() + new Vector2(0, 4);
+        var boxDrawMin = ImGui.GetCursorScreenPos() + Px(0, 4);
         var box = new Vector2(BoxSize, BoxSize);
         dl.AddRectFilled(boxDrawMin, boxDrawMin + box,
             ImGui.ColorConvertFloat4ToU32(UIConstants.CardBackground), UIConstants.ChipRounding);
@@ -196,9 +197,9 @@ public class VenueQuickPopupWindow : Window, IDisposable
 
         var statusText = sched.GetStatusText();
         if (statusText.Length == 0) return;
-        ImGui.SameLine(0, 6);
+        ImGui.SameLine(0, Px(6));
         ImGui.TextColored(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.5f), "·");
-        ImGui.SameLine(0, 6);
+        ImGui.SameLine(0, Px(6));
         ImGui.TextColored(sched.IsOpenNow ? UIConstants.Success : UIConstants.TextSecondary, statusText);
     }
 
@@ -206,7 +207,7 @@ public class VenueQuickPopupWindow : Window, IDisposable
     {
         var ov = config.MarkerOverrideColor;
         var previewCol = new Vector4(ov.X, ov.Y, ov.Z, 1f);
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 3f);
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + Px(3f));
         using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, SwatchSize / 2f).Push(ImGuiStyleVar.FrameBorderSize, 0.5f))
         using (ImRaii.PushColor(ImGuiCol.Border, Vector4.One))
         {

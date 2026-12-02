@@ -45,7 +45,9 @@ public sealed class HouseRulesCard
 
     private readonly VenueMapperPlugin plugin;
     private Venue? venue;
-    private List<VenueRule> rules = new();
+    private List<RuleDiffRow> rules = new();
+    private bool rulesUpdated;
+    private const int MaxRemovedShown = 3;
     private DateTime shownAt;
     private double hoveredFor;
     private bool closing;
@@ -77,10 +79,20 @@ public sealed class HouseRulesCard
         var list = RulesFor(entered, cfg.Language);
         if (list.Count == 0) return;
         var key = RulesKey(entered, list);
-        if (cfg.HouseRules == HouseRulesMode.FirstVisit && cfg.RulesSeen.Contains(key)) return;
+        var snapshotKey = $"{entered.VenueId}|{(ReferenceEquals(list, entered.RulesDe) ? "DE" : "EN")}";
+        var changes = cfg.RulesSnapshot.TryGetValue(snapshotKey, out var previous) && previous != null
+            ? RuleDiff.Compare(previous, list)
+            : null;
+        var changed = changes != null && RuleDiff.HasChanges(changes);
+        cfg.RulesSnapshot[snapshotKey] = list.Select(r => new VenueRule { Icon = r.Icon, Text = r.Text }).ToList();
+        if (cfg.HouseRules == HouseRulesMode.FirstVisit && cfg.RulesSeen.Contains(key) && !changed)
+        {
+            if (previous == null) cfg.Save();
+            return;
+        }
         cfg.RulesSeen.Add(key);
         cfg.Save();
-        Show(entered);
+        Show(entered, list, changed ? changes : null);
     }
 
     public void ShowSample(Venue target)
@@ -92,16 +104,37 @@ public sealed class HouseRulesCard
             new() { Icon = "no", Text = "No NSFW in public areas" },
             new() { Icon = "coins", Text = "Tips are welcome, never required" },
         };
-        Show(target, sample);
+        Show(target, sample, null);
     }
 
-    public void Show(Venue target) => Show(target, RulesFor(target, plugin.Configuration.Language));
+    public void ShowSampleUpdate(Venue target)
+    {
+        var before = new List<VenueRule>
+        {
+            new() { Icon = "heart", Text = "Be kind to staff and guests" },
+            new() { Icon = "camera", Text = "No screenshots of people" },
+            new() { Icon = "shirt", Text = "Dress code: black and white" },
+        };
+        var after = new List<VenueRule>
+        {
+            new() { Icon = "heart", Text = "Be kind to staff and guests" },
+            new() { Icon = "camera", Text = "Ask before taking screenshots of people" },
+            new() { Icon = "coins", Text = "Tips are welcome, never required" },
+        };
+        Show(target, after, RuleDiff.Compare(before, after));
+    }
 
-    private void Show(Venue target, IReadOnlyList<VenueRule> list)
+    public void Show(Venue target) => Show(target, RulesFor(target, plugin.Configuration.Language), null);
+
+    private void Show(Venue target, IReadOnlyList<VenueRule> list, List<RuleDiffRow>? changes)
     {
         if (list.Count == 0) return;
         venue = target;
-        rules = list.Take(6).ToList();
+        rulesUpdated = changes != null;
+        rules = changes != null
+            ? changes.Where(r => r.Change != RuleChange.Removed).Take(6)
+                .Concat(changes.Where(r => r.Change == RuleChange.Removed).Take(MaxRemovedShown)).ToList()
+            : list.Take(6).Select(r => new RuleDiffRow(r.Icon, r.Text, RuleChange.Same)).ToList();
         shownAt = DateTime.Now;
         hoveredFor = 0;
         closing = false;
@@ -132,13 +165,13 @@ public sealed class HouseRulesCard
             return;
         }
 
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale.S;
         var width = Width * scale;
         var lineH = ImGui.GetTextLineHeight();
         var pad = new Vector2(12f, 10f) * scale;
         var iconW = 22f * scale;
         var textW = width - pad.X * 2f - iconW - 4f;
-        var wrapped = rules.Select(r => UIConstants.WrapText(r.Text, textW)).ToList();
+        var wrapped = rules.Select(r => UIConstants.WrapText(r.Text, textW - TagWidth(r.Change, scale))).ToList();
         var title = Lang.HouseRulesTitle(UIConstants.DisplayName(venue.Name));
         var titleLines = UIConstants.WrapText(title, width - pad.X * 2f - 30f * scale);
         var height = pad.Y * 2f + titleLines.Count * lineH + lineH + 8f + wrapped.Sum(w => w.Count * lineH + 4f) + 8f + lineH + 8f;
@@ -207,16 +240,38 @@ public sealed class HouseRulesCard
             dl.AddText(new Vector2(titleX, cursor.Y), U32(UIConstants.WithAlpha(UIConstants.TextPrimary, alpha)), line);
             cursor.Y += lineH;
         }
-        dl.AddText(new Vector2(titleX, cursor.Y), U32(UIConstants.WithAlpha(UIConstants.TextSecondary, alpha)), Lang.HouseRulesSub);
+        dl.AddText(new Vector2(titleX, cursor.Y),
+            U32(UIConstants.WithAlpha(rulesUpdated ? UIConstants.Warning : UIConstants.TextSecondary, alpha)),
+            rulesUpdated ? Lang.HouseRulesUpdated : Lang.HouseRulesSub);
         cursor.Y += lineH + 8f;
 
         for (var i = 0; i < rules.Count; i++)
         {
-            DrawIcon(dl, HouseRuleIcons.Icon(rules[i].Icon), new Vector2(cursor.X + iconW / 2f, cursor.Y + lineH / 2f), 0.8f,
-                UIConstants.WithAlpha(secondary, alpha));
+            var row = rules[i];
+            var removed = row.Change == RuleChange.Removed;
+            var textCol = removed ? UIConstants.WithAlpha(UIConstants.TextMuted, 0.8f * alpha) : UIConstants.WithAlpha(UIConstants.TextPrimary, alpha);
+            DrawIcon(dl, HouseRuleIcons.Icon(row.Icon), new Vector2(cursor.X + iconW / 2f, cursor.Y + lineH / 2f), 0.8f,
+                removed ? UIConstants.WithAlpha(UIConstants.TextMuted, 0.6f * alpha) : UIConstants.WithAlpha(secondary, alpha));
+            if (TagLabel(row.Change) is { } tag)
+            {
+                var tagCol = TagColor(row.Change);
+                var tagSize = ImGui.CalcTextSize(tag) * 0.85f;
+                var tagMax = new Vector2(max.X - pad.X, cursor.Y + (lineH + tagSize.Y) / 2f + 1f);
+                var tagMin = new Vector2(tagMax.X - tagSize.X - 10f * scale, cursor.Y + (lineH - tagSize.Y) / 2f - 1f);
+                dl.AddRectFilled(tagMin, tagMax, U32(UIConstants.WithAlpha(tagCol, 0.16f * alpha)), (tagMax.Y - tagMin.Y) / 2f);
+                dl.AddRect(tagMin, tagMax, U32(UIConstants.WithAlpha(tagCol, 0.6f * alpha)), (tagMax.Y - tagMin.Y) / 2f, ImDrawFlags.None, 1f);
+                dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.85f, new Vector2(tagMin.X + 5f * scale, tagMin.Y + 1f),
+                    U32(UIConstants.WithAlpha(tagCol, alpha)), tag);
+            }
             foreach (var line in wrapped[i])
             {
-                dl.AddText(new Vector2(cursor.X + iconW + 4f, cursor.Y), U32(UIConstants.WithAlpha(UIConstants.TextPrimary, alpha)), line);
+                var textPos = new Vector2(cursor.X + iconW + 4f, cursor.Y);
+                dl.AddText(textPos, U32(textCol), line);
+                if (removed)
+                {
+                    var midY = cursor.Y + lineH / 2f;
+                    dl.AddLine(new Vector2(textPos.X, midY), new Vector2(textPos.X + ImGui.CalcTextSize(line).X, midY), U32(textCol), 1f);
+                }
                 cursor.Y += lineH;
             }
             cursor.Y += 4f;
@@ -251,6 +306,24 @@ public sealed class HouseRulesCard
         dl.AddLine(new Vector2(min.X + 3f, max.Y - 1f), new Vector2(min.X + 3f + (width - 3f - Cut) * remaining, max.Y - 1f),
             U32(UIConstants.WithAlpha(primary, 0.7f * alpha)), 2f);
     }
+
+    private static string? TagLabel(RuleChange change) => change switch
+    {
+        RuleChange.New => Lang.RuleTagNew,
+        RuleChange.Changed => Lang.RuleTagChanged,
+        RuleChange.Removed => Lang.RuleTagRemoved,
+        _ => null,
+    };
+
+    private static Vector4 TagColor(RuleChange change) => change switch
+    {
+        RuleChange.New => UIConstants.Success,
+        RuleChange.Changed => UIConstants.Warning,
+        _ => UIConstants.TextMuted,
+    };
+
+    private static float TagWidth(RuleChange change, float scale)
+        => TagLabel(change) is { } tag ? ImGui.CalcTextSize(tag).X * 0.85f + 16f * scale : 0f;
 
     private static void DrawIcon(ImDrawListPtr dl, FontAwesomeIcon icon, Vector2 center, float scale, Vector4 color)
     {

@@ -9,6 +9,7 @@ using Dalamud.Interface.Utility.Raii;
 using Newtonsoft.Json;
 using VenueMapper.Models;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
@@ -44,6 +45,10 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
     private readonly List<StallEntry> stalls = new();
     private double copyJsonStart;
 
+    private bool livePreview = true;
+    private string previewSignature = "";
+    private double previewCheckedAt = -1;
+
     public FestivalSubmitWindow(VenueMapperPlugin plugin)
         : base(plugin, "FestivalSubmit", new Vector2(560, 680))
     {
@@ -52,10 +57,56 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
 
     protected override string Title => Lang.FestivalFormTitle;
 
+    public override void OnClose()
+    {
+        plugin.PositionTracker.SetPreviewFestival(this, null);
+        previewSignature = "";
+    }
+
+    private bool PreviewReady() => hasLocation && name.Trim().Length > 0;
+
+    private void UpdateLivePreview()
+    {
+        var tracker = plugin.PositionTracker;
+        if (!livePreview || !PreviewReady())
+        {
+            if (previewSignature.Length > 0)
+            {
+                tracker.SetPreviewFestival(this, null);
+                previewSignature = "";
+            }
+            return;
+        }
+
+        var now = ImGui.GetTime();
+        if (now - previewCheckedAt < 0.2) return;
+        previewCheckedAt = now;
+
+        var json = JsonConvert.SerializeObject(BuildFestival());
+        if (json == previewSignature) return;
+        previewSignature = json;
+        var copy = JsonConvert.DeserializeObject<Festival>(json);
+        if (copy == null) return;
+        copy.IsLocalPreview = true;
+        if (ConfigManager.NormalizedFestival(copy) is { } festival)
+            tracker.SetPreviewFestival(this, festival);
+    }
+
+    private void DrawLivePreview()
+    {
+        var (status, color) = !PreviewReady() ? (Lang.LivePreviewNeedsPlace, UIConstants.TextMuted)
+            : plugin.PositionTracker.IsAtPreviewFestival ? (Lang.LivePreviewHere, UIConstants.Success)
+            : (Lang.LivePreviewGoArea, UIConstants.TextMuted);
+        DrawLivePreviewBar(ref livePreview, status, color);
+    }
+
     protected override void DrawBody()
     {
+        UpdateLivePreview();
         using (ImRaii.TextWrapPos(0))
             ImGui.TextColored(UIConstants.TextMuted, Lang.FestivalFormDesc);
+        ImGui.Spacing();
+        DrawLivePreview();
         ImGui.Spacing();
 
         using var tabBar = ImRaii.TabBar("##festivalTabs");
@@ -82,7 +133,7 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
     private static IDisposable FieldStyle() => UIConstants.Scope(
         ImRaii.PushColor(ImGuiCol.FrameBg, UIConstants.WithAlpha(UIConstants.CardBackground, 0.9f))
               .Push(ImGuiCol.Border, UIConstants.GlowDim),
-        ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f));
+        ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, Px(1f)));
 
     private static void Field(string label, string id, ref string value, string hint, int maxLength = 256)
     {
@@ -98,8 +149,8 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
         var dl = ImGui.GetWindowDrawList();
         var y = ImGui.GetCursorScreenPos().Y;
         var x = ImGui.GetCursorScreenPos().X;
-        dl.AddLine(new Vector2(x, y), new Vector2(x + ImGui.GetContentRegionAvail().X, y), ImGui.ColorConvertFloat4ToU32(UIConstants.Line), 1f);
-        ImGui.Dummy(new Vector2(0, 4f));
+        dl.AddLine(new Vector2(x, y), new Vector2(x + ImGui.GetContentRegionAvail().X, y), ImGui.ColorConvertFloat4ToU32(UIConstants.Line), Px(1f));
+        ImGui.Dummy(Px(0, 4f));
     }
 
     private void DrawInfo()
@@ -141,7 +192,7 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
         ImGui.Spacing();
         ImGui.TextColored(UIConstants.TextSecondary, Lang.VenueColors);
         ImGui.ColorEdit3("##fColor", ref colorVec, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoAlpha | ImGuiColorEditFlags.NoLabel);
-        ImGui.SameLine(0, 8f);
+        ImGui.SameLine(0, Px(8f));
         ImGui.ColorEdit3("##fColor2", ref colorVec2, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoAlpha | ImGuiColorEditFlags.NoLabel);
 
         ImGui.Spacing();
@@ -161,10 +212,10 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
     private void DrawWhereAndWhen()
     {
         Section(Lang.FestivalWhere);
-        var half = (ImGui.GetContentRegionAvail().X - 8f) / 2f;
+        var half = (ImGui.GetContentRegionAvail().X - Px(8f)) / 2f;
         if (UIConstants.AccentButton($"{Lang.FestivalSetCenter}##fSetCenter", UIConstants.Glow, half))
             SetCenterFromPosition();
-        ImGui.SameLine(0, 8f);
+        ImGui.SameLine(0, Px(8f));
         var canAddHouse = InWardPlot(out _);
         if (UIConstants.AccentButton($"{Lang.FestivalAddHouse}##fAddHouse", UIConstants.Accent, half, !canAddHouse,
                 tooltip: canAddHouse ? Lang.FestivalAddHouseTip : Lang.FestivalAddHouseNeedsPlot))
@@ -232,13 +283,13 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
             var house = location.Houses[i];
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(UIConstants.Accent, Lang.PlotLabel(house.Plot));
-            ImGui.SameLine(110f);
+            ImGui.SameLine(Px(110f));
             var label = house.Label;
-            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - 36f);
+            ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - Px(36f));
             if (ImGui.InputTextWithHint("##houseLabel", Lang.FestivalHouseLabelHint, ref label, 64))
                 house.Label = label;
-            ImGui.SameLine(0, 6f);
-            if (UIConstants.AccentButton("X##houseDel", UIConstants.Danger, 28f))
+            ImGui.SameLine(0, Px(6f));
+            if (UIConstants.AccentButton("X##houseDel", UIConstants.Danger, Px(28f)))
                 remove = i;
         }
         if (remove >= 0)
@@ -390,12 +441,12 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
         ImGui.Spacing();
 
         var avail = ImGui.GetContentRegionAvail().X;
-        var timeW = 64f;
-        var dateW = Math.Max(110f, avail - timeW * 2 - 36f - 24f);
+        var timeW = Px(64f);
+        var dateW = Math.Max(Px(110f), avail - timeW * 2 - Px(36f) - Px(24f));
         ImGui.TextColored(UIConstants.TextSecondary, Lang.FestivalDate);
-        ImGui.SameLine(dateW + 14f);
+        ImGui.SameLine(dateW + Px(14f));
         ImGui.TextColored(UIConstants.TextSecondary, Lang.FestivalStartShort);
-        ImGui.SameLine(dateW + timeW + 22f);
+        ImGui.SameLine(dateW + timeW + Px(22f));
         ImGui.TextColored(UIConstants.TextSecondary, Lang.FestivalEndShort);
 
         using (FieldStyle())
@@ -410,16 +461,16 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
                 {
                     ImGui.SetNextItemWidth(dateW);
                     ImGui.InputTextWithHint("##date", "2026-10-31", ref day.Date, 16);
-                    ImGui.SameLine(0, 8f);
+                    ImGui.SameLine(0, Px(8f));
                     ImGui.SetNextItemWidth(timeW);
                     ImGui.InputTextWithHint("##start", "20:00", ref day.Start, 8);
-                    ImGui.SameLine(0, 8f);
+                    ImGui.SameLine(0, Px(8f));
                     ImGui.SetNextItemWidth(timeW);
                     ImGui.InputTextWithHint("##end", "23:00", ref day.End, 8);
                 }
                 if (days.Count <= 1) continue;
-                ImGui.SameLine(0, 8f);
-                if (UIConstants.AccentButton("X##dayDel", UIConstants.Danger, 28f))
+                ImGui.SameLine(0, Px(8f));
+                if (UIConstants.AccentButton("X##dayDel", UIConstants.Danger, Px(28f)))
                     remove = i;
             }
             if (remove >= 0)
@@ -438,7 +489,7 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
                 var d = schedule[i];
                 var prefix = schedule.Count > 1 ? $"{Lang.FestivalDayOf(i + 1, schedule.Count)} · " : "";
                 ImGui.TextColored(UIConstants.Accent,
-                    $"{prefix}{d.Start.ToString("ddd, MMM d", Lang.Culture)} · {UIConstants.FormatServerTime(d.Start)} - {UIConstants.FormatServerTime(d.End)}");
+                    $"{prefix}{TimeFormat.Day(d.Start, "ddd, MMM d")} · {TimeFormat.Time(d.Start)} - {TimeFormat.Time(d.End)}");
             }
         }
         else
@@ -545,7 +596,7 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
         ImGui.TextColored(UIConstants.TextMuted, Lang.FestivalPreviewDesc);
         ImGui.Spacing();
         var previewing = festival != null && plugin.ConfigManager.HasLocalFestival(festival.FestivalId);
-        var half = (ImGui.GetContentRegionAvail().X - 8f) / 2f;
+        var half = (ImGui.GetContentRegionAvail().X - Px(8f)) / 2f;
         if (UIConstants.AccentButton($"{(previewing ? Lang.FestivalPreviewUpdate : Lang.FestivalPreviewButton)}##fPreview", UIConstants.Glow,
                 previewing ? half : -1, festival == null) && festival != null)
         {
@@ -556,7 +607,7 @@ public class FestivalSubmitWindow : HudWindow, IDisposable
         }
         if (previewing)
         {
-            ImGui.SameLine(0, 8f);
+            ImGui.SameLine(0, Px(8f));
             if (UIConstants.AccentButton($"{Lang.FestivalPreviewRemove}##fPreviewRemove", UIConstants.Danger, half)
                 && plugin.ConfigManager.RemoveLocalFestival(festival!.FestivalId))
                 plugin.Toasts.Show(Lang.ToastFestivalPreviewRemoved, ToastKind.Info, 2.5);

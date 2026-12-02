@@ -26,7 +26,7 @@ public class GitHubConfigPuller : IDisposable
     {
         this.log = log;
         this.configManager = configManager;
-        httpClient = new HttpClient();
+        httpClient = new HttpClient(new HttpClientHandler { AutomaticDecompression = System.Net.DecompressionMethods.All });
         httpClient.Timeout = TimeSpan.FromSeconds(15);
         etagFilePath = Path.Combine(configManager.ConfigDirectory, "venues.etag");
     }
@@ -59,7 +59,7 @@ public class GitHubConfigPuller : IDisposable
 
             if (response.StatusCode == System.Net.HttpStatusCode.NotModified)
             {
-                log.Information("VenueMapper: Remote config unchanged (304).");
+                log.Debug("VenueMapper: Remote config unchanged (304).");
                 return PullResult.Unchanged;
             }
 

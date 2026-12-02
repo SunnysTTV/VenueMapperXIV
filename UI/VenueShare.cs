@@ -6,6 +6,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using VenueMapper.Models;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
@@ -21,8 +22,8 @@ public static class VenueShare
     {
         var (open, until, next) = plugin.GetVenueTimes(v);
         if (open)
-            return until is { } end ? Lang.SignOpenUntil(UIConstants.FormatServerTime(end)) : Lang.StatOpenNow;
-        return next is { } start && start - DateTime.UtcNow < TimeSpan.FromDays(2) ? Lang.SignOpensAt(UIConstants.FormatServerTime(start)) : null;
+            return until is { } end ? Lang.SignOpenUntil(TimeFormat.Time(end)) : Lang.StatOpenNow;
+        return next is { } start && start - DateTime.UtcNow < TimeSpan.FromDays(2) ? Lang.SignOpensAt(TimeFormat.Time(start)) : null;
     }
 
     public static string LifestreamCommand(Venue v) => $"/li {v.Server} {District(v)} {v.Ward} {v.Plot}";
@@ -100,13 +101,13 @@ public static class VenueShare
         var hovered = ImGui.IsItemHovered();
         var dl = ImGui.GetWindowDrawList();
         if (hovered)
-            dl.AddRectFilled(pos, pos + new Vector2(size), ImGui.ColorConvertFloat4ToU32(UIConstants.Hover), 3f);
+            dl.AddRectFilled(pos, pos + new Vector2(size), ImGui.ColorConvertFloat4ToU32(UIConstants.Hover), Px(3f));
         var glyph = icon.ToIconString();
         Vector2 glyphSize;
-        using (ImRaii.PushFont(UiBuilder.IconFont))
+        using (ImRaii.PushFont(UiScale.IconFont))
             glyphSize = ImGui.CalcTextSize(glyph);
-        var scale = MathF.Min(1f, (size - 8f) / MathF.Max(glyphSize.X, glyphSize.Y));
-        UIConstants.DrawIconCentered(dl, UiBuilder.IconFont, UiBuilder.IconFont.FontSize * scale, pos + new Vector2(size / 2f), glyph,
+        var scale = MathF.Min(1f, (size - Px(8f)) / MathF.Max(glyphSize.X, glyphSize.Y));
+        UIConstants.DrawIconCentered(dl, UiScale.IconFont, UiScale.SizeOf(UiScale.IconFont) * scale, pos + new Vector2(size / 2f), glyph,
             ImGui.ColorConvertFloat4ToU32(hovered ? UIConstants.Accent : UIConstants.TextSecondary));
         if (hovered)
             ImGui.SetTooltip(tooltip);

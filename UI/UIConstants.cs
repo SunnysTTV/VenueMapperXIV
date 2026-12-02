@@ -5,6 +5,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
@@ -37,8 +38,8 @@ public static class UIConstants
     public static readonly Vector4 GoldAccent = HexToVec4("#E2C27E");
     public static readonly Vector4 Rose       = HexToVec4("#FF6F9C");
 
-    public const float CardRounding = 4f;
-    public const float ChipRounding = 4f;
+    public static float CardRounding => Px(4f);
+    public static float ChipRounding => Px(4f);
 
     public static Vector4 ApplyOverride(Vector4 original) => OverrideMode switch
     {
@@ -106,9 +107,9 @@ public static class UIConstants
 
         if (pulseT > 0.003f)
         {
-            var pad = pulseT * 4f;
+            var pad = pulseT * Px(4f);
             dl.AddRect(min - new Vector2(pad, pad), max + new Vector2(pad, pad),
-                ImGui.ColorConvertFloat4ToU32(WithAlpha(accent, pulseT * 0.5f)), rounding + pad, ImDrawFlags.None, 1.5f);
+                ImGui.ColorConvertFloat4ToU32(WithAlpha(accent, pulseT * 0.5f)), rounding + pad, ImDrawFlags.None, Px(1.5f));
         }
     }
 
@@ -132,12 +133,12 @@ public static class UIConstants
               .Push(ImGuiCol.HeaderHovered,  WithAlpha(Accent, 0.30f))
               .Push(ImGuiCol.HeaderActive,   WithAlpha(Accent, 0.45f))
               .Push(ImGuiCol.Border,         GlowDim),
-        ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f)
-              .Push(ImGuiStyleVar.FrameRounding, 6f)
-              .Push(ImGuiStyleVar.PopupRounding, 8f)
+        ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, Px(1f))
+              .Push(ImGuiStyleVar.FrameRounding, Px(6f))
+              .Push(ImGuiStyleVar.PopupRounding, Px(8f))
               .Push(ImGuiStyleVar.PopupBorderSize, 0f)
-              .Push(ImGuiStyleVar.WindowPadding, new Vector2(8, 8))
-              .Push(ImGuiStyleVar.ItemSpacing, new Vector2(6, 7)));
+              .Push(ImGuiStyleVar.WindowPadding, Px(8, 8))
+              .Push(ImGuiStyleVar.ItemSpacing, Px(6, 7)));
 
     private static readonly Vector2[] ShadowOffsets = { new(1, 2), new(2, 4), new(3, 6) };
     private static readonly float[] ShadowAlphas = { 0.22f, 0.14f, 0.07f };
@@ -146,8 +147,8 @@ public static class UIConstants
     {
         for (var i = 0; i < ShadowOffsets.Length; i++)
         {
-            var min = pos + ShadowOffsets[i];
-            var max = pos + size + ShadowOffsets[i];
+            var min = pos + Px(ShadowOffsets[i]);
+            var max = pos + size + Px(ShadowOffsets[i]);
             dl.AddRectFilled(min, max, ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0f, 0f, ShadowAlphas[i])), rounding);
         }
     }
@@ -159,7 +160,7 @@ public static class UIConstants
         var parentDl = ImGui.GetWindowDrawList();
         var pos = ImGui.GetCursorScreenPos();
         var size = new Vector2(width, ImGui.GetFrameHeight());
-        DrawComboShadow(parentDl, pos, size, 6f);
+        DrawComboShadow(parentDl, pos, size, Px(6f));
 
         ImGui.SetNextItemWidth(width);
         var wasOpen = ImGui.IsPopupOpen(id);
@@ -261,6 +262,24 @@ public static class UIConstants
         AddTextReadable(ImGui.GetWindowDrawList(), pos, color, text);
     }
 
+    public static float WarnPulse => 0.5f + 0.5f * MathF.Sin((float)ImGui.GetTime() * 2.6f);
+
+    public static void DrawShine(ImDrawListPtr dl, Vector2 min, Vector2 max, float alpha = 0.35f, float period = 3.2f)
+    {
+        var t = (float)(ImGui.GetTime() % period) / period;
+        const float sweep = 0.3f;
+        if (t > sweep) return;
+        var w = max.X - min.X;
+        var band = MathF.Max(max.Y - min.Y, w * 0.3f);
+        var x = min.X - band + (w + band * 2f) * (t / sweep);
+        var clear = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, 0f));
+        var bright = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, alpha));
+        dl.PushClipRect(min, max, true);
+        dl.AddRectFilledMultiColor(new Vector2(x - band / 2f, min.Y), new Vector2(x, max.Y), clear, bright, bright, clear);
+        dl.AddRectFilledMultiColor(new Vector2(x, min.Y), new Vector2(x + band / 2f, max.Y), bright, clear, clear, bright);
+        dl.PopClipRect();
+    }
+
     public static Vector4 Mix(Vector4 a, Vector4 b, float t)
         => new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t, 1f);
 
@@ -313,11 +332,11 @@ public static class UIConstants
                   .Push(ImGuiCol.DragDropTarget, accent)
                   .Push(ImGuiCol.NavHighlight, accent)
                   .Push(ImGuiCol.PlotHistogram, accent),
-            ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 3f)
-                  .Push(ImGuiStyleVar.GrabRounding, 3f)
-                  .Push(ImGuiStyleVar.PopupRounding, 4f)
-                  .Push(ImGuiStyleVar.TabRounding, 3f)
-                  .Push(ImGuiStyleVar.GrabMinSize, 10f));
+            ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, Px(3f))
+                  .Push(ImGuiStyleVar.GrabRounding, Px(3f))
+                  .Push(ImGuiStyleVar.PopupRounding, Px(4f))
+                  .Push(ImGuiStyleVar.TabRounding, Px(3f))
+                  .Push(ImGuiStyleVar.GrabMinSize, Px(10f)));
     }
 
     public static IDisposable ScrollbarStyle() => new StyleScope(
@@ -325,7 +344,7 @@ public static class UIConstants
               .Push(ImGuiCol.ScrollbarGrab,        WithAlpha(Trim, 0.55f))
               .Push(ImGuiCol.ScrollbarGrabHovered, WithAlpha(Accent, 0.55f))
               .Push(ImGuiCol.ScrollbarGrabActive,  WithAlpha(Accent, 0.8f)),
-        ImRaii.PushStyle(ImGuiStyleVar.ScrollbarSize, 6f)
+        ImRaii.PushStyle(ImGuiStyleVar.ScrollbarSize, Px(6f))
               .Push(ImGuiStyleVar.ScrollbarRounding, 0f));
 
     public static float ToggleWidth() => ImGui.GetFrameHeight() * 0.78f * 1.8f;
@@ -333,7 +352,8 @@ public static class UIConstants
     public static void FlowNext(float neededWidth, float spacing = 20f)
     {
 
-        const float safety = 16f;
+        spacing = Px(spacing);
+        var safety = Px(16f);
         if (ImGui.GetContentRegionAvail().X >= neededWidth + spacing + safety)
             ImGui.SameLine(0, spacing);
     }
@@ -387,7 +407,7 @@ public static class UIConstants
         if (hovered || pulse > 0f)
         {
             var glowAlpha = (hovered ? 0.18f : 0f) + pulse * 0.25f;
-            var glowPad = 3f + pulse * 2f;
+            var glowPad = Px(3f + pulse * 2f);
             dl.AddRectFilled(p - new Vector2(glowPad, glowPad), p + new Vector2(width + glowPad, height + glowPad),
                 ImGui.ColorConvertFloat4ToU32(WithAlpha(col, glowAlpha)), radius + glowPad);
         }
@@ -396,7 +416,7 @@ public static class UIConstants
 
         var knobX = p.X + radius + t * (width - height);
         var knobCenter = new Vector2(knobX, p.Y + radius);
-        var knobRadius = (radius - 2.5f) * (1f + pulse * 0.2f);
+        var knobRadius = (radius - Px(2.5f)) * (1f + pulse * 0.2f);
         dl.AddCircleFilled(knobCenter, knobRadius, ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, 1f)));
 
         return changed;
@@ -404,7 +424,7 @@ public static class UIConstants
 
     public static void DrawCardBackground(ImDrawListPtr dl, Vector2 min, Vector2 max, float rounding = -1f, float glowAlpha = 0.35f)
     {
-        var cut = rounding < 0 ? 8f : rounding;
+        var cut = rounding < 0 ? Px(8f) : rounding;
         Chamfer(dl, min, max, cut);
         dl.PathFillConvex(ImGui.ColorConvertFloat4ToU32(PanelRaised));
         Chamfer(dl, min, max, cut);
@@ -426,9 +446,10 @@ public static class UIConstants
         dl.PushClipRect(min, max, false);
         Chamfer(dl, min, max, cut);
         dl.PathFillConvex(ImGui.ColorConvertFloat4ToU32(WithAlpha(Background, alpha)));
+        SeasonDeco.Draw(dl, min, max, alpha, cut);
         var inset = new Vector2(0.5f, 0.5f);
         Chamfer(dl, min + inset, max - inset, cut);
-        dl.PathStroke(ImGui.ColorConvertFloat4ToU32(WithAlpha(rgb ? Glow : Trim, alpha)), ImDrawFlags.Closed, rgb ? 3f : 1f);
+        dl.PathStroke(ImGui.ColorConvertFloat4ToU32(WithAlpha(rgb ? Glow : Trim, alpha)), ImDrawFlags.Closed, Px(rgb ? 3f : 1f));
 
         if (!rgb)
             DrawFrameCorner(dl, min, cut, alpha);
@@ -436,8 +457,8 @@ public static class UIConstants
         if (grip)
         {
             var g = ImGui.ColorConvertFloat4ToU32(WithAlpha(Heading, 0.6f * alpha));
-            dl.AddLine(new Vector2(max.X - 3f, max.Y - cut - 5f), new Vector2(max.X - cut - 5f, max.Y - 3f), g, 1f);
-            dl.AddLine(new Vector2(max.X - 3f, max.Y - cut - 10f), new Vector2(max.X - cut - 10f, max.Y - 3f), g, 1f);
+            dl.AddLine(new Vector2(max.X - Px(3f), max.Y - cut - Px(5f)), new Vector2(max.X - cut - Px(5f), max.Y - Px(3f)), g, Px(1f));
+            dl.AddLine(new Vector2(max.X - Px(3f), max.Y - cut - Px(10f)), new Vector2(max.X - cut - Px(10f), max.Y - Px(3f)), g, Px(1f));
         }
         dl.PopClipRect();
     }
@@ -446,10 +467,10 @@ public static class UIConstants
     {
         var gold = ImGui.ColorConvertFloat4ToU32(WithAlpha(Heading, alpha));
         var clear = ImGui.ColorConvertFloat4ToU32(WithAlpha(Heading, 0f));
-        dl.AddLine(new Vector2(min.X + 0.5f, min.Y + cut), new Vector2(min.X + cut, min.Y + 0.5f), gold, 1f);
-        dl.AddRectFilledMultiColor(new Vector2(min.X + cut, min.Y), new Vector2(min.X + cut + 180f, min.Y + 1f),
+        dl.AddLine(new Vector2(min.X + 0.5f, min.Y + cut), new Vector2(min.X + cut, min.Y + 0.5f), gold, Px(1f));
+        dl.AddRectFilledMultiColor(new Vector2(min.X + cut, min.Y), new Vector2(min.X + cut + Px(180f), min.Y + Px(1f)),
             gold, clear, clear, gold);
-        dl.AddRectFilledMultiColor(new Vector2(min.X, min.Y + cut), new Vector2(min.X + 1f, min.Y + cut + 140f),
+        dl.AddRectFilledMultiColor(new Vector2(min.X, min.Y + cut), new Vector2(min.X + Px(1f), min.Y + cut + Px(140f)),
             gold, gold, clear, clear);
     }
 
@@ -466,11 +487,11 @@ public static class UIConstants
         var mid = (x0 + x1) / 2f;
         var clear = ImGui.ColorConvertFloat4ToU32(WithAlpha(Trim, 0f));
         var gold = ImGui.ColorConvertFloat4ToU32(Heading);
-        dl.AddRectFilledMultiColor(new Vector2(x0, y), new Vector2(mid, y + 1), clear, gold, gold, clear);
-        dl.AddRectFilledMultiColor(new Vector2(mid, y), new Vector2(x1, y + 1), gold, clear, clear, gold);
+        dl.AddRectFilledMultiColor(new Vector2(x0, y), new Vector2(mid, y + Px(1)), clear, gold, gold, clear);
+        dl.AddRectFilledMultiColor(new Vector2(mid, y), new Vector2(x1, y + Px(1)), gold, clear, clear, gold);
         var c = new Vector2(mid, y + 0.5f);
-        DrawGem(dl, c, 4f, Background);
-        dl.AddQuad(c + new Vector2(0, -4), c + new Vector2(4, 0), c + new Vector2(0, 4), c + new Vector2(-4, 0), gold, 1f);
+        DrawGem(dl, c, Px(4f), Background);
+        dl.AddQuad(c + Px(0, -4), c + Px(4, 0), c + Px(0, 4), c + Px(-4, 0), gold, Px(1f));
     }
 
     public static void DrawCardWithAccentBar(ImDrawListPtr dl, Vector2 cardMin, Vector2 cardMax, Vector4 body, Vector4 accent, float rounding, float barWidth = 3f)
@@ -486,10 +507,10 @@ public static class UIConstants
               .Push(ImGuiCol.HeaderHovered, WithAlpha(Accent, 0.30f))
               .Push(ImGuiCol.HeaderActive, WithAlpha(Accent, 0.45f))
               .Push(ImGuiCol.Text, TextPrimary),
-        ImRaii.PushStyle(ImGuiStyleVar.PopupRounding, 8f)
-              .Push(ImGuiStyleVar.PopupBorderSize, 1f)
-              .Push(ImGuiStyleVar.WindowPadding, new Vector2(6, 6))
-              .Push(ImGuiStyleVar.ItemSpacing, new Vector2(4, 4)));
+        ImRaii.PushStyle(ImGuiStyleVar.PopupRounding, Px(8f))
+              .Push(ImGuiStyleVar.PopupBorderSize, Px(1f))
+              .Push(ImGuiStyleVar.WindowPadding, Px(6, 6))
+              .Push(ImGuiStyleVar.ItemSpacing, Px(4, 4)));
 
     public static bool IconChip(string id, FontAwesomeIcon icon, Vector2 size, Vector4? tint = null, bool active = false)
     {
@@ -501,7 +522,7 @@ public static class UIConstants
         using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, ChipRounding);
 
         bool clicked;
-        using (ImRaii.PushFont(UiBuilder.IconFont))
+        using (ImRaii.PushFont(UiScale.IconFont))
             clicked = ImGui.Button($"{icon.ToIconString()}##{id}", size);
 
         DrawHoverPulseOverlay(id, ImGui.IsItemHovered(), clicked, col);
@@ -515,7 +536,7 @@ public static class UIConstants
 
     public static IDisposable Section(float padding = 10f, float glowAlpha = 0.30f)
     {
-        BeginSection(padding);
+        BeginSection(Px(padding));
         return new SectionScope(glowAlpha);
     }
 
@@ -558,9 +579,9 @@ public static class UIConstants
         ImGui.PushStyleColor(ImGuiCol.TitleBg,       Background);
         ImGui.PushStyleColor(ImGuiCol.TitleBgActive, PanelRaised);
         ImGui.PushStyleColor(ImGuiCol.Border,        WithAlpha(acc, 0.9f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, borderSize);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 8));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 2f);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, Px(borderSize));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Px(10, 8));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, Px(2f));
     }
 
     public static void PopWindowChrome()
@@ -582,9 +603,9 @@ public static class UIConstants
                                      .Push(ImGuiCol.ButtonActive, WithAlpha(col, 0.5f))
                                      .Push(ImGuiCol.Border, WithAlpha(col, 0.6f))
                                      .Push(ImGuiCol.Text, col);
-            using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f)
+            using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, Px(1f))
                                     .Push(ImGuiStyleVar.FrameRounding, ChipRounding)
-                                    .Push(ImGuiStyleVar.FramePadding, new Vector2(14, padY));
+                                    .Push(ImGuiStyleVar.FramePadding, new Vector2(Px(14), padY));
             clicked = ImGui.Button(label, new Vector2(width, height > 0 ? height : ImGui.GetFrameHeight()));
             if (!disabled)
                 DrawHoverPulseOverlay(label, ImGui.IsItemHovered(), clicked, col);
@@ -592,12 +613,6 @@ public static class UIConstants
         if (tooltip != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             ImGui.SetTooltip(tooltip);
         return clicked;
-    }
-
-    public static string FormatServerTime(DateTime utc)
-    {
-        var format = utc.Minute == 0 ? "h tt" : "h:mm tt";
-        return utc.ToString(format, System.Globalization.CultureInfo.InvariantCulture) + " ST";
     }
 
     public static void OpenUrl(string? url)
@@ -629,7 +644,7 @@ public static class UIConstants
     }
 
     public static void DrawIconCentered(ImDrawListPtr dl, float size, Vector2 center, FontAwesomeIcon icon, uint color)
-        => DrawIconCentered(dl, UiBuilder.IconFont, size, center, icon.ToIconString(), color);
+        => DrawIconCentered(dl, UiScale.IconFont, size, center, icon.ToIconString(), color);
 
     public static List<string> WrapText(string text, float wrapWidth)
     {

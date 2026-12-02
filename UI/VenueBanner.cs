@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures.TextureWraps;
 using VenueMapper.Models;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
@@ -101,8 +102,8 @@ public static class VenueBanner
         {
             var label = "FFXIVVenues";
             var size = ImGui.CalcTextSize(label);
-            var pos = new Vector2(max.X - size.X - 8f, min.Y + 6f);
-            dl.AddRectFilled(pos - new Vector2(4f, 1f), pos + size + new Vector2(4f, 1f),
+            var pos = new Vector2(max.X - size.X - Px(8f), min.Y + Px(6f));
+            dl.AddRectFilled(pos - Px(4f, 1f), pos + size + Px(4f, 1f),
                 ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Background, 0.6f)), 2f);
             dl.AddText(pos, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.TextPrimary, 0.7f)), label);
         }

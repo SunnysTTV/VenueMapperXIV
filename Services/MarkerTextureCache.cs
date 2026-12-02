@@ -16,6 +16,10 @@ namespace VenueMapper.Services;
 public sealed class MarkerTextureCache : IDisposable
 {
     private const int MaxEntries = 160;
+    private const int MaxNewPerFrame = 2;
+    private int budgetFrame = -1;
+    private int createdThisFrame;
+    private readonly Dictionary<string, string> latestByIdentity = new();
     public const float Supersample = 2f;
     public const float FontPx = 22f * Supersample;
     private const float K = Supersample;
@@ -137,8 +141,16 @@ public sealed class MarkerTextureCache : IDisposable
         string initials, float alpha)
     {
         var key = $"v{U32(accent):X8}|{U32(secondary):X8}|{U32(detailColor):X8}|{open}|{favorite}|{initials}|{alpha:0.00}|{name}|{detail}";
-        if (TryGet(key, out var existing)) return existing;
+        var identity = $"pin|{name}";
+        if (TryGet(key, out var existing))
+        {
+            latestByIdentity[identity] = key;
+            return existing;
+        }
         if (!FontsReady) return null;
+        if (!HasBudget())
+            return latestByIdentity.TryGetValue(identity, out var lastKey) && TryGet(lastKey, out var last) ? last : null;
+        latestByIdentity[identity] = key;
 
         var (font, fontSize) = Resolve(textFont);
         var (glyphFont, glyphSize) = Resolve(iconFont);
@@ -201,23 +213,42 @@ public sealed class MarkerTextureCache : IDisposable
         });
     }
 
+    private bool HasBudget()
+    {
+        var frame = ImGui.GetFrameCount();
+        if (frame != budgetFrame)
+        {
+            budgetFrame = frame;
+            createdThisFrame = 0;
+        }
+        return createdThisFrame < MaxNewPerFrame;
+    }
+
     private IDalamudTextureWrap? Composite(string key, Vector2 size, Action<ImDrawListPtr> draw)
     {
         if (TryGet(key, out var wrap)) return wrap;
+        if (!HasBudget()) return null;
+        createdThisFrame++;
         Evict();
 
         try
         {
+            var t = FrameTimer.Now;
             using var dd = BufferBackedImDrawData.Create();
             draw(dd.ListPtr);
             dd.Data.DisplayPos = Vector2.Zero;
             dd.Data.DisplaySize = size;
             dd.Data.Valid = 1;
             dd.UpdateDrawDataStatistics();
+            FrameTimer.Detail("tex build", t);
 
+            t = FrameTimer.Now;
             var texture = textureProvider.CreateDrawListTexture("VenueMapper marker texture");
+            FrameTimer.Detail(cache.Count == 0 ? "tex create first" : "tex create", t);
+            t = FrameTimer.Now;
             texture.Size = size;
             texture.Draw(dd.DataPtr);
+            FrameTimer.Detail("tex render", t);
             wrap = texture;
         }
         catch (Exception ex)

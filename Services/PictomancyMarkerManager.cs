@@ -59,7 +59,7 @@ public class PictomancyMarkerManager : IDisposable
         try
         {
             ctx = PctService.Initialize(pi, new PctOptions { EnableKtkOutput = true });
-            log.Information("[VenueMapper] Pictomancy initialized");
+            log.Debug("[VenueMapper] Pictomancy initialized");
         }
         catch (Exception ex)
         {
@@ -96,7 +96,9 @@ public class PictomancyMarkerManager : IDisposable
         var hasItems = Enabled && items is { Count: > 0 };
         var hasSigns = Enabled && signs is { Count: > 0 };
         if (ctx == null) return;
+        var t = FrameTimer.Now;
         textures.Tick();
+        FrameTimer.Detail("tex tick", t);
         if (!hasItems && !hasSigns && route == null)
         {
             Flush();
@@ -105,44 +107,69 @@ public class PictomancyMarkerManager : IDisposable
 
         try
         {
-            using var drawList = PctService.Draw(hints: new PctDrawHints
+            t = FrameTimer.Now;
+            var drawList = PctService.Draw(hints: new PctDrawHints
             {
                 AutoDraw = BehindGameUi ? AutoDraw.NativeOverlay : AutoDraw.ImGuiOverlay,
                 DefaultParams = access.ThroughWalls ? ShapeParams : HiddenShapeParams,
             });
+            FrameTimer.Detail("pct open", t);
             if (drawList == null)
             {
                 Flush();
                 return;
             }
-            flushFrames = FlushFrameCount;
-
-            var time = (float)(DateTime.Now.TimeOfDay.TotalSeconds % 3600.0);
-
-            if (hasItems)
+            try
             {
-                foreach (var item in items!)
-                {
-                    var svc = item.Service;
-                    if (filters != null && filters.TryGetValue(svc.Type, out var visible) && !visible)
-                        continue;
-                    var fade = DistanceFade(svc, fadeOrigin);
-                    if (fade <= 0.02f) continue;
-                    DrawServiceMarker(drawList, item, access, viewer, fade, time);
-                }
+                flushFrames = FlushFrameCount;
+                DrawContents(drawList, hasItems ? items : null, filters, access, viewer, fadeOrigin, hasSigns ? signs : null, route);
             }
-
-            if (hasSigns)
+            finally
             {
-                foreach (var sign in signs!)
-                    DrawSign(drawList, sign, access, viewer, time);
+                t = FrameTimer.Now;
+                drawList.Dispose();
+                FrameTimer.Detail("pct render", t);
             }
-            if (route != null)
-                DrawRoute(drawList, route, access, viewer, time);
         }
         catch (Exception ex)
         {
             log.Debug($"[VenueMapper] Pictomancy render: {ex.Message}");
+        }
+    }
+
+    private void DrawContents(PctDrawList drawList, IReadOnlyList<MarkerItem>? items, Dictionary<string, bool>? filters, MarkerAccessibilityOptions access,
+        Vector3 viewer, Vector2? fadeOrigin, IReadOnlyList<VenueSign>? signs, GuideRoute? route)
+    {
+        var time = (float)(DateTime.Now.TimeOfDay.TotalSeconds % 3600.0);
+
+        if (items != null)
+        {
+            var t = FrameTimer.Now;
+            foreach (var item in items)
+            {
+                var svc = item.Service;
+                if (filters != null && filters.TryGetValue(svc.Type, out var visible) && !visible)
+                    continue;
+                var fade = DistanceFade(svc, fadeOrigin);
+                if (fade <= 0.02f) continue;
+                DrawServiceMarker(drawList, item, access, viewer, fade, time);
+            }
+            FrameTimer.Detail($"services ({items.Count})", t);
+        }
+
+        if (signs != null)
+        {
+            var t = FrameTimer.Now;
+            foreach (var sign in signs)
+                DrawSign(drawList, sign, access, viewer, time);
+            FrameTimer.Detail($"signs draw ({signs.Count})", t);
+        }
+
+        if (route != null)
+        {
+            var t = FrameTimer.Now;
+            DrawRoute(drawList, route, access, viewer, time);
+            FrameTimer.Detail("route", t);
         }
     }
 

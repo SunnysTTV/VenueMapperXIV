@@ -1,7 +1,8 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
 
   <PropertyGroup>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
+    <TestingVersion></TestingVersion>
     <AssemblyName>VenueMapper</AssemblyName>
     <RootNamespace>VenueMapper</RootNamespace>
     <LangVersion>latest</LangVersion>
@@ -10,10 +11,12 @@
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <OutputPath>bin\dev\</OutputPath>
+    <Version Condition="'$(TestingVersion)' != ''">$(TestingVersion)</Version>
   </PropertyGroup>
 
   <ItemGroup>
     <None Include="Resources\venues.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources\seasons.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="images\icon.png" Condition="Exists('images\icon.png')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

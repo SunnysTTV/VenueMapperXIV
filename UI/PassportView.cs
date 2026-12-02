@@ -16,8 +16,9 @@ public static class PassportView
     private const float StampGap = 8f;
     private const float StampMax = 92f;
     private const float StampMin = 52f;
-    private const float TopArc = 3.6f;
-    private const float BottomArc = 2.6f;
+    private const float TopArc = 3.0f;
+    private const float BottomArc = 2.4f;
+    private const float StarGap = 0.32f;
     private static readonly float[] ArcScales = [0.72f, 0.66f, 0.6f, 0.55f];
 
     public static string BadgeName(PassportBadge badge) => badge switch
@@ -58,7 +59,7 @@ public static class PassportView
 
     private static uint U32(Vector4 c) => ImGui.ColorConvertFloat4ToU32(c);
 
-    private readonly record struct Entry(string Id, Venue? Venue, PassportStamp? Stamp);
+    private readonly record struct Entry(string Id, Venue? Venue, PassportStamp? Stamp, bool IsNew = false);
 
     public static void Draw(VenueMapperPlugin plugin, float reservedBelow)
     {
@@ -90,7 +91,8 @@ public static class PassportView
         ImGui.TextColored(UIConstants.GoldAccent, progress);
         DrawProgressBar(total > 0 ? visited / (float)total : 0f);
 
-        var entries = Entries(book, venues);
+        if (plugin.DemoPassport == null) plugin.Passport.TrackNewVenues(venues);
+        var entries = Entries(book, venues, plugin.DemoPassport == null ? plugin.Passport.IsNew : _ => false);
         var badgesH = BadgeLayout(ImGui.GetContentRegionAvail().X).Height + 6f;
         var used = ImGui.GetCursorScreenPos().Y - top;
         var budget = availY - used - badgesH - reservedBelow;
@@ -127,7 +129,7 @@ public static class PassportView
         var dl = ImGui.GetWindowDrawList();
         var min = ImGui.GetCursorScreenPos() + new Vector2(0, 1f);
         var width = ImGui.GetContentRegionAvail().X;
-        var height = 3f * ImGuiHelpers.GlobalScale;
+        var height = 3f * UiScale.S;
         dl.AddRectFilled(min, min + new Vector2(width, height), U32(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.15f)), height);
         if (fraction > 0f)
             dl.AddRectFilledMultiColor(min, min + new Vector2(width * Math.Clamp(fraction, 0f, 1f), height),
@@ -136,7 +138,7 @@ public static class PassportView
         ImGui.Dummy(new Vector2(width, height + 6f));
     }
 
-    private static List<Entry> Entries(PassportBook? book, IReadOnlyList<Venue> venues)
+    private static List<Entry> Entries(PassportBook? book, IReadOnlyList<Venue> venues, Func<Venue, bool> isNew)
     {
         var stamps = book?.Stamps ?? new Dictionary<string, PassportStamp>();
         var known = venues.Select(v => v.VenueId).ToHashSet();
@@ -148,9 +150,13 @@ public static class PassportView
             .Select(kv => new Entry(kv.Key, null, kv.Value))
             .OrderBy(e => e.Stamp!.FirstVisit);
         var open = venues.Where(v => !v.Closed && !stamps.ContainsKey(v.VenueId))
+            .Select(v => new Entry(v.VenueId, v, null, isNew(v)))
+            .OrderByDescending(e => e.IsNew)
+            .ThenBy(e => UIConstants.DisplayName(e.Venue!.Name), StringComparer.OrdinalIgnoreCase);
+        var closed = venues.Where(v => v.Closed && !stamps.ContainsKey(v.VenueId))
             .OrderBy(v => UIConstants.DisplayName(v.Name), StringComparer.OrdinalIgnoreCase)
             .Select(v => new Entry(v.VenueId, v, null));
-        return visited.Concat(removed).Concat(open).ToList();
+        return visited.Concat(removed).Concat(open).Concat(closed).ToList();
     }
 
     private static float CellSize(int count, float avail, float budget, float gap, float scale)
@@ -167,7 +173,7 @@ public static class PassportView
     private static void DrawStamps(List<Entry> entries, float budget, VenueMapperPlugin plugin)
     {
         if (entries.Count == 0) return;
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale.S;
         var gap = StampGap * scale;
         var avail = ImGui.GetContentRegionAvail().X;
         var cell = CellSize(entries.Count, avail, budget, gap, scale);
@@ -206,12 +212,18 @@ public static class PassportView
 
         if (stamp == null)
         {
-            var ring = hovered ? UIConstants.Accent : UIConstants.WithAlpha(UIConstants.TextMuted, 0.8f);
+            var closed = entry.Venue?.Closed == true;
+            var ring = hovered ? UIConstants.Accent
+                     : entry.IsNew ? UIConstants.GoldAccent
+                     : UIConstants.WithAlpha(UIConstants.TextMuted, closed ? 0.35f : 0.8f);
             if (hovered)
                 dl.AddCircleFilled(center, radius, U32(UIConstants.WithAlpha(UIConstants.Accent, 0.08f)), 48);
-            DashedRing(dl, center, radius - 1.5f, 24, phase, ring, 1.5f);
-            var markSize = ImGui.CalcTextSize("?") * 1.4f;
-            dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 1.4f, center - markSize / 2f, U32(ring), "?");
+            DashedRing(dl, center, radius - 1.5f, closed ? 12 : 24, phase, ring, 1.5f);
+            var mark = closed ? Initials(UIConstants.DisplayName(entry.Venue!.Name)) : "?";
+            var markScale = closed ? 1.1f : 1.4f;
+            var markSize = ImGui.CalcTextSize(mark) * markScale;
+            dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * markScale, center - markSize / 2f, U32(ring), mark);
+            if (entry.IsNew) DrawNewTag(dl, center, radius);
             return;
         }
 
@@ -239,10 +251,14 @@ public static class PassportView
         var bottomScale = bottomText != null ? scale : scale * 0.9f;
         ArcText(dl, bottom, center, textRadius, ImGui.GetFontSize() * bottomScale, bottomScale,
             bottomText != null ? ink : UIConstants.WithAlpha(UIConstants.TextSecondary, alpha), false);
-        if (bottomText == null)
+        var topSpan = ArcWidth(topText, scale) / textRadius;
+        var bottomSpan = ArcWidth(bottom, bottomScale) / textRadius;
+        var gap = MathF.PI - (topSpan + bottomSpan) / 2f;
+        if (gap >= StarGap * 2f)
         {
-            DrawStar(dl, center, textRadius, -MathF.PI + 0.5f, scale, ink2);
-            DrawStar(dl, center, textRadius, -0.5f, scale, ink2);
+            var side = (topSpan - bottomSpan) / 4f;
+            DrawStar(dl, center, textRadius, side, scale, ink2);
+            DrawStar(dl, center, textRadius, MathF.PI - side, scale, ink2);
         }
 
         var initials = Initials(name);
@@ -275,13 +291,17 @@ public static class PassportView
 
     private static float Width(string text, float scale) => ImGui.CalcTextSize(text).X * scale;
 
+    private static float Tracking(float scale) => ImGui.GetTextLineHeight() * scale * 0.08f;
+
+    private static float ArcWidth(string text, float scale) => Width(text, scale) + Math.Max(0, text.Length - 1) * Tracking(scale);
+
     private static (string Top, string? Bottom, float Scale) ArcLayout(string name, float radius)
     {
         var upper = name.ToUpperInvariant();
         foreach (var scale in ArcScales)
         {
             var textRadius = TextRadius(radius, scale);
-            if (Width(upper, scale) <= textRadius * TopArc) return (upper, null, scale);
+            if (ArcWidth(upper, scale) <= textRadius * TopArc) return (upper, null, scale);
         }
 
         var words = upper.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -294,7 +314,7 @@ public static class PassportView
                 {
                     var top = string.Join(' ', words.Take(split));
                     var bottom = string.Join(' ', words.Skip(split));
-                    if (Width(top, scale) <= textRadius * TopArc && Width(bottom, scale) <= textRadius * BottomArc)
+                    if (ArcWidth(top, scale) <= textRadius * TopArc && ArcWidth(bottom, scale) <= textRadius * BottomArc)
                         return (top, bottom, scale);
                 }
             }
@@ -303,7 +323,7 @@ public static class PassportView
         var minScale = ArcScales[^1];
         var limit = TextRadius(radius, minScale) * TopArc;
         var cut = upper;
-        while (cut.Length > 1 && Width(cut + "...", minScale) > limit)
+        while (cut.Length > 1 && ArcWidth(cut + "...", minScale) > limit)
             cut = cut[..^1];
         return (cut.TrimEnd() + "...", null, minScale);
     }
@@ -315,8 +335,9 @@ public static class PassportView
         if (string.IsNullOrEmpty(text)) return;
         var font = ImGui.GetFont();
         var col = U32(color);
+        var track = Tracking(scale);
         var widths = text.Select(c => Width(c.ToString(), scale)).ToArray();
-        var total = widths.Sum();
+        var total = widths.Sum() + Math.Max(0, text.Length - 1) * track;
         var span = total / radius;
         var angle = top ? -MathF.PI / 2f - span / 2f : MathF.PI / 2f + span / 2f;
         var lineH = ImGui.GetTextLineHeight() * scale;
@@ -325,7 +346,8 @@ public static class PassportView
         {
             var step = widths[i] / radius;
             var mid = top ? angle + step / 2f : angle - step / 2f;
-            angle = top ? angle + step : angle - step;
+            var advance = step + (i < text.Length - 1 ? track / radius : 0f);
+            angle = top ? angle + advance : angle - advance;
             if (char.IsWhiteSpace(text[i])) continue;
 
             var point = center + new Vector2(MathF.Cos(mid), MathF.Sin(mid)) * radius;
@@ -347,6 +369,18 @@ public static class PassportView
             var d = vertex.Pos - pivot;
             vertex.Pos = pivot + new Vector2(d.X * cos - d.Y * sin, d.X * sin + d.Y * cos);
         }
+    }
+
+    private static void DrawNewTag(ImDrawListPtr dl, Vector2 center, float radius)
+    {
+        var text = Lang.TagNew.ToUpperInvariant();
+        var scale = 0.62f;
+        var size = ImGui.CalcTextSize(text) * scale;
+        var pad = new Vector2(4f, 1f) * UiScale.S;
+        var min = new Vector2(center.X - size.X / 2f - pad.X, center.Y + radius - size.Y - pad.Y * 2f);
+        var max = new Vector2(center.X + size.X / 2f + pad.X, center.Y + radius);
+        dl.AddRectFilled(min, max, U32(UIConstants.GoldAccent), (max.Y - min.Y) / 2f);
+        dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * scale, min + pad, U32(new Vector4(0.08f, 0.09f, 0.11f, 1f)), text);
     }
 
     private static void DrawStar(ImDrawListPtr dl, Vector2 center, float radius, float angle, float scale, Vector4 color)
@@ -380,7 +414,13 @@ public static class PassportView
 
         if (entry.Stamp is not { } stamp)
         {
-            ImGui.TextColored(UIConstants.TextMuted, Lang.PassportNotVisited);
+            if (entry.Venue?.Closed == true)
+                ImGui.TextColored(UIConstants.TextMuted, Lang.PassportClosed);
+            else
+            {
+                if (entry.IsNew) ImGui.TextColored(UIConstants.GoldAccent, Lang.PassportNewVenue);
+                ImGui.TextColored(UIConstants.TextMuted, Lang.PassportNotVisited);
+            }
         }
         else
         {
@@ -401,7 +441,7 @@ public static class PassportView
 
     private static (List<BadgeSlot> Slots, float Height) BadgeLayout(float avail)
     {
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale.S;
         var height = ImGui.GetFrameHeight() - 2f;
         var gap = 6f * scale;
         var pad = 9f * scale;
@@ -425,7 +465,7 @@ public static class PassportView
 
     private static float IconWidth()
     {
-        using (ImRaii.PushFont(UiBuilder.IconFont))
+        using (ImRaii.PushFont(UiScale.IconFont))
             return ImGui.CalcTextSize(FontAwesomeIcon.Globe.ToIconString()).X * 0.78f;
     }
 
@@ -435,7 +475,7 @@ public static class PassportView
         var start = ImGui.GetCursorScreenPos();
         var (slots, totalH) = BadgeLayout(ImGui.GetContentRegionAvail().X);
         var height = ImGui.GetFrameHeight() - 2f;
-        var scale = ImGuiHelpers.GlobalScale;
+        var scale = UiScale.S;
         var pad = 9f * scale;
         var iconScale = 0.78f;
 
@@ -457,10 +497,10 @@ public static class PassportView
 
             var glyph = BadgeIcon(slot.Badge).ToIconString();
             Vector2 glyphSize;
-            using (ImRaii.PushFont(UiBuilder.IconFont))
+            using (ImRaii.PushFont(UiScale.IconFont))
                 glyphSize = ImGui.CalcTextSize(glyph) * iconScale;
             var iconPos = new Vector2(min.X + pad, min.Y + (height - glyphSize.Y) / 2f);
-            dl.AddText(UiBuilder.IconFont, UiBuilder.IconFont.FontSize * iconScale, iconPos, U32(tone), glyph);
+            dl.AddText(UiScale.IconFont, UiScale.SizeOf(UiScale.IconFont) * iconScale, iconPos, U32(tone), glyph);
             var label = BadgeName(slot.Badge);
             dl.AddText(new Vector2(iconPos.X + IconWidth() + 5f * scale, min.Y + (height - ImGui.GetTextLineHeight()) / 2f),
                 U32(earned ? UIConstants.GoldAccent : UIConstants.WithAlpha(UIConstants.TextSecondary, 0.7f)), label);

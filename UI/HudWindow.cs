@@ -4,14 +4,15 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
-public abstract class HudWindow : Window
+public abstract class HudWindow : VmWindow
 {
-    protected const float FrameCut = 12f;
-    protected const float TitleBarH = 30f;
-    private const float ToolSize = 24f;
+    protected static float FrameCut => Px(12f);
+    protected static float TitleBarH => Px(30f);
+    private static float ToolSize => Px(24f);
 
     protected readonly VenueMapperPlugin Plugin;
     private readonly string windowId;
@@ -36,9 +37,24 @@ public abstract class HudWindow : Window
     protected abstract string Title { get; }
     protected abstract void DrawBody();
 
+    protected static void DrawLivePreviewBar(ref bool enabled, string status, Vector4 statusColor)
+    {
+        using (ImRaii.PushColor(ImGuiCol.CheckMark, UIConstants.Glow))
+            ImGui.Checkbox($"{Lang.LivePreview}##livePreview", ref enabled);
+        if (ImGui.IsItemHovered())
+        {
+            using var tip = ImRaii.Tooltip();
+            using var wrap = ImRaii.TextWrapPos(Px(320f));
+            ImGui.TextUnformatted(Lang.LivePreviewTip);
+        }
+        if (!enabled) return;
+        ImGui.SameLine(0, Px(8f));
+        ImGui.TextColored(statusColor, status);
+    }
+
     private static uint U32(Vector4 c) => ImGui.ColorConvertFloat4ToU32(c);
 
-    public override void PreDraw()
+    protected override void OnPreDraw()
     {
         WindowName = $"{Title}###{windowId}";
         ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.FirstUseEver, new Vector2(0.5f, 0.5f));
@@ -47,11 +63,11 @@ public abstract class HudWindow : Window
         ImGui.PushStyleColor(ImGuiCol.ResizeGripHovered, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.ResizeGripActive, Vector4.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Px(12, 8));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
     }
 
-    public override void PostDraw()
+    protected override void OnPostDraw()
     {
         ImGui.PopStyleVar(3);
         ImGui.PopStyleColor(4);
@@ -82,22 +98,22 @@ public abstract class HudWindow : Window
         var avail = ImGui.GetContentRegionAvail().X;
         var lineH = ImGui.GetTextLineHeight();
         var a = ImGui.GetStyle().Alpha;
-        var dragW = Math.Max(avail - ToolSize - 8f, 40f);
+        var dragW = Math.Max(avail - ToolSize - Px(8f), Px(40f));
 
         ImGui.Dummy(new Vector2(dragW, TitleBarH));
-        HudIcons.Crystal(dl, new Vector2(start.X + 6f, start.Y + TitleBarH / 2f), lineH * 1.1f, U32(UIConstants.WithAlpha(UIConstants.Glow, a)));
-        var title = UIConstants.FitText(Title, dragW - 24f);
+        HudIcons.Crystal(dl, new Vector2(start.X + Px(6f), start.Y + TitleBarH / 2f), lineH * 1.1f, U32(UIConstants.WithAlpha(UIConstants.Glow, a)));
+        var title = UIConstants.FitText(Title, dragW - Px(24f));
         if (UIConstants.OverrideMode != ColorOverrideMode.Hacker)
-            dl.AddText(new Vector2(start.X + 20f, start.Y + (TitleBarH - lineH) / 2f), U32(UIConstants.WithAlpha(UIConstants.Heading, a)), title);
+            dl.AddText(new Vector2(start.X + Px(20f), start.Y + (TitleBarH - lineH) / 2f), U32(UIConstants.WithAlpha(UIConstants.Heading, a)), title);
 
         ImGui.SetCursorScreenPos(new Vector2(start.X + avail - ToolSize, start.Y + (TitleBarH - ToolSize) / 2f));
         if (TitleTool($"##{windowId}_close", FontAwesomeIcon.Times, Lang.Close))
             IsOpen = false;
 
         var winPos = ImGui.GetWindowPos();
-        UIConstants.DrawTrimRule(dl, winPos.X + 14f, winPos.X + ImGui.GetWindowSize().X - 14f, start.Y + TitleBarH + 2f);
+        UIConstants.DrawTrimRule(dl, winPos.X + Px(14f), winPos.X + ImGui.GetWindowSize().X - Px(14f), start.Y + TitleBarH + Px(2f));
         ImGui.SetCursorScreenPos(new Vector2(start.X, start.Y + TitleBarH));
-        ImGui.Dummy(new Vector2(0, 8f));
+        ImGui.Dummy(Px(0, 8f));
     }
 
     protected static bool TitleTool(string id, FontAwesomeIcon icon, string? tooltip)
@@ -108,8 +124,8 @@ public abstract class HudWindow : Window
         var hovered = ImGui.IsItemHovered();
         var dl = ImGui.GetWindowDrawList();
         if (hovered)
-            dl.AddRectFilled(pos, pos + size, U32(UIConstants.CardBackground), 3f);
-        UIConstants.DrawIconCentered(dl, UiBuilder.IconFont.FontSize, pos + size / 2f, icon,
+            dl.AddRectFilled(pos, pos + size, U32(UIConstants.CardBackground), Px(3f));
+        UIConstants.DrawIconCentered(dl, UiScale.SizeOf(UiScale.IconFont), pos + size / 2f, icon,
             U32(hovered ? UIConstants.TextPrimary : UIConstants.TextSecondary));
         if (hovered && tooltip != null)
             ImGui.SetTooltip(tooltip);

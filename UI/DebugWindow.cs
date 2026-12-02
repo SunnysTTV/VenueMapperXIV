@@ -4,10 +4,11 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
-public class DebugWindow : Window, IDisposable
+public class DebugWindow : VmWindow, IDisposable
 {
     private readonly PlayerPositionTracker tracker;
     private readonly VenueMapperPlugin plugin;
@@ -22,8 +23,8 @@ public class DebugWindow : Window, IDisposable
         IsOpen = false;
     }
 
-    public override void PreDraw() => UIConstants.PushWindowChrome();
-    public override void PostDraw() => UIConstants.PopWindowChrome();
+    protected override void OnPreDraw() => UIConstants.PushWindowChrome();
+    protected override void OnPostDraw() => UIConstants.PopWindowChrome();
 
     public override void Draw()
     {
@@ -140,6 +141,9 @@ public class DebugWindow : Window, IDisposable
         Line("Game map:", plugin.GameMapMarkers.DebugInfo());
         Line("Map house icons:", plugin.GameMapMarkers.HouseIconInfo);
         Line("Placards:", plugin.Placards.DebugInfo);
+        Line("Last slow frame:", Services.FrameTimer.LastSlowFrame.Length > 0 ? Services.FrameTimer.LastSlowFrame : "-");
+        Line("Last slow update:", Services.FrameTimer.LastSlowUpdate.Length > 0 ? Services.FrameTimer.LastSlowUpdate : "-");
+        Line("UI scale:", UiScale.DebugInfo);
         Line("Marker label textures:", plugin.PictomancyMarkers.CachedTextures.ToString());
 
         var outdoorDistrict = tracker.IsInsideHouse ? null : tracker.CurrentHousingDistrict;
@@ -157,6 +161,8 @@ public class DebugWindow : Window, IDisposable
 
         if (UIConstants.AccentButton("TEST HOUSE RULES", disabled: matchedVenue == null) && matchedVenue != null)
             plugin.HouseRules.ShowSample(matchedVenue);
+        if (UIConstants.AccentButton("TEST CHANGED HOUSE RULES", disabled: matchedVenue == null) && matchedVenue != null)
+            plugin.HouseRules.ShowSampleUpdate(matchedVenue);
         if (UIConstants.AccentButton("RESET PASSPORT STAMP HERE", disabled: matchedVenue == null) && matchedVenue != null)
         {
             var reset = plugin.Passport.ResetStamp(VenueMapperPlugin.PlayerState.ContentId, matchedVenue.VenueId);
@@ -196,7 +202,7 @@ public class DebugWindow : Window, IDisposable
         }
 
         if (shotFolder.Length == 0) shotFolder = shots.Folder;
-        ImGui.SetNextItemWidth(340f);
+        ImGui.SetNextItemWidth(Px(340f));
         if (ImGui.InputText("##shotFolder", ref shotFolder, 260))
             shots.Folder = shotFolder.Trim();
         ImGui.SameLine();
@@ -209,7 +215,7 @@ public class DebugWindow : Window, IDisposable
             {
                 var spec = ScreenshotAssistant.Shots[i];
                 if (i % 4 != 0) ImGui.SameLine();
-                if (UIConstants.AccentButton($"{spec.Label}##shot{i}", i == shots.Selected ? UIConstants.Success : UIConstants.Accent, 120f))
+                if (UIConstants.AccentButton($"{spec.Label}##shot{i}", i == shots.Selected ? UIConstants.Success : UIConstants.Accent, Px(120f)))
                     shots.Take(i);
                 if (ImGui.IsItemHovered())
                     ImGui.SetTooltip($"{spec.File}.png\n{spec.Hint}");

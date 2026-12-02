@@ -5,10 +5,11 @@ using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
-public class SetupWindow : Window, IDisposable
+public class SetupWindow : VmWindow, IDisposable
 {
     private readonly VenueMapperPlugin plugin;
     private int step;
@@ -62,7 +63,7 @@ public class SetupWindow : Window, IDisposable
         langIdx = plugin.Configuration.Language == "DE" ? 1 : 0;
     }
 
-    public override void PreDraw()
+    protected override void OnPreDraw()
     {
         ShowCloseButton = !Forced;
         UIConstants.PushWindowChrome(UIConstants.Glow, 2f);
@@ -71,7 +72,7 @@ public class SetupWindow : Window, IDisposable
         ImGui.SetNextWindowPos(vp.GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
     }
 
-    public override void PostDraw()
+    protected override void OnPostDraw()
     {
         UIConstants.PopWindowChrome();
     }
@@ -133,7 +134,7 @@ public class SetupWindow : Window, IDisposable
                          .Push(ImGuiCol.ButtonHovered, UIConstants.WithAlpha(UIConstants.TextSecondary, 0.2f))
                          .Push(ImGuiCol.Text, UIConstants.WithAlpha(UIConstants.TextSecondary, 0.5f)))
             {
-                if (ImGui.Button(Lang.SetupSkip, new Vector2(50, 26)))
+                if (ImGui.Button(Lang.SetupSkip, Px(50, 26)))
                     IsOpen = false;
             }
             ImGui.SameLine();
@@ -141,12 +142,12 @@ public class SetupWindow : Window, IDisposable
 
         if (step > 0)
         {
-            if (ImGui.Button(Lang.SetupBack, new Vector2(80, 26)))
+            if (ImGui.Button(Lang.SetupBack, Px(80, 26)))
                 step--;
             ImGui.SameLine();
         }
 
-        var rightX = ImGui.GetContentRegionAvail().X - 100;
+        var rightX = ImGui.GetContentRegionAvail().X - Px(100);
         ImGui.Dummy(new Vector2(rightX, 0));
         ImGui.SameLine();
 
@@ -161,7 +162,7 @@ public class SetupWindow : Window, IDisposable
                      .Push(ImGuiCol.Text, accent))
         {
             var label = (isLast ? Lang.SetupDone : Lang.SetupNext) + countdown;
-            if (ImGui.Button(label, new Vector2(waiting ? 130 : 100, 26)))
+            if (ImGui.Button(label, Px(waiting ? 130 : 100, 26)))
             {
                 if (isLast) Finish();
                 else step++;
@@ -191,7 +192,7 @@ public class SetupWindow : Window, IDisposable
         const float r = 5f;
         var totalW = (StepCount - 1) * spacing;
         var startX = MathF.Max(0f, (avail - totalW) / 2f);
-        ImGui.Dummy(new Vector2(1, 4));
+        ImGui.Dummy(Px(1, 4));
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + startX);
 
         var origin = ImGui.GetCursorScreenPos();
@@ -213,21 +214,21 @@ public class SetupWindow : Window, IDisposable
             }
 
             if (i == step)
-                dl.AddCircleFilled(center, r + 2f, ImGui.ColorConvertFloat4ToU32(UIConstants.Glow), 20);
+                dl.AddCircleFilled(center, r + Px(2f), ImGui.ColorConvertFloat4ToU32(UIConstants.Glow), 20);
             else if (i < step)
                 dl.AddCircleFilled(center, r, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Glow, 0.65f)), 20);
             else
-                dl.AddCircle(center, r, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.35f)), 20, 1.4f);
+                dl.AddCircle(center, r, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.35f)), 20, Px(1.4f));
         }
 
-        ImGui.Dummy(new Vector2(avail, r * 2 + 8));
+        ImGui.Dummy(new Vector2(avail, r * 2 + Px(8)));
     }
 
     internal static void IconRow(FontAwesomeIcon icon, Vector4 col, string title, string? desc = null)
     {
-        using (ImRaii.PushFont(UiBuilder.IconFont))
+        using (ImRaii.PushFont(UiScale.IconFont))
             ImGui.TextColored(col, icon.ToIconString());
-        ImGui.SameLine(28);
+        ImGui.SameLine(Px(28));
         using (ImRaii.Group())
         {
             ImGui.TextColored(UIConstants.TextPrimary, title);
@@ -245,7 +246,7 @@ public class SetupWindow : Window, IDisposable
         var dl = ImGui.GetWindowDrawList();
         var avail = ImGui.GetContentRegionAvail().X;
         var pos = ImGui.GetCursorScreenPos();
-        const float pad = 12f;
+        var pad = Px(12f);
         var wrapWidth = avail - pad * 2;
 
         var titleLines = UIConstants.WrapText(Lang.SetupForcedBannerTitle, wrapWidth);
@@ -276,7 +277,7 @@ public class SetupWindow : Window, IDisposable
             y += lineH;
         }
 
-        ImGui.SetCursorScreenPos(new Vector2(pos.X, pos.Y + boxH + 4f));
+        ImGui.SetCursorScreenPos(new Vector2(pos.X, pos.Y + boxH + Px(4f)));
     }
 
     private static void CenteredBigText(string text, Vector4 col, float scale)
@@ -292,8 +293,8 @@ public class SetupWindow : Window, IDisposable
     {
         var dl = ImGui.GetWindowDrawList();
         var textSz = ImGui.CalcTextSize(text);
-        const float padX = 8f;
-        const float padY = 3f;
+        var padX = Px(8f);
+        var padY = Px(3f);
         var pillW = textSz.X + padX * 2;
         var x = (ImGui.GetContentRegionAvail().X - pillW) / 2f + ImGui.GetCursorPosX();
         ImGui.SetCursorPosX(x);
@@ -349,9 +350,9 @@ public class SetupWindow : Window, IDisposable
                 .Push(ImGuiCol.ButtonHovered, UIConstants.WithAlpha(UIConstants.Glow, 0.3f))
                 .Push(ImGuiCol.Text, selected ? UIConstants.Glow : UIConstants.TextPrimary)
                 .Push(ImGuiCol.Border, selected ? UIConstants.Glow : UIConstants.WithAlpha(UIConstants.TextSecondary, 0.2f));
-            using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1.5f)
+            using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, Px(1.5f))
                                     .Push(ImGuiStyleVar.FrameRounding, UIConstants.ChipRounding);
-            var clicked = ImGui.Button($"{flags[i]}   {languages[i]}", new Vector2(-1, 38));
+            var clicked = ImGui.Button($"{flags[i]}   {languages[i]}", Px(-1, 38));
             UIConstants.DrawHoverPulseOverlay($"##lang{i}", ImGui.IsItemHovered(), clicked && langIdx != i, UIConstants.Glow);
             if (clicked && langIdx != i)
             {
@@ -386,9 +387,9 @@ public class SetupWindow : Window, IDisposable
 
     private static void SectionHeader(FontAwesomeIcon icon, Vector4 col, string text)
     {
-        using (ImRaii.PushFont(UiBuilder.IconFont))
+        using (ImRaii.PushFont(UiScale.IconFont))
             ImGui.TextColored(col, icon.ToIconString());
-        ImGui.SameLine(22);
+        ImGui.SameLine(Px(22));
         ImGui.TextColored(col, text.ToUpperInvariant());
         ImGui.Spacing();
     }
@@ -437,14 +438,14 @@ public class SetupWindow : Window, IDisposable
         ImGui.Spacing();
         ImGui.TextColored(UIConstants.TextSecondary, Lang.MaxVisibleToasts);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(70);
+        ImGui.SetNextItemWidth(Px(70));
         ImGui.DragInt("##setupMaxVisible", ref maxVisibleToasts, 1, 1, 10);
         maxVisibleToasts = Math.Clamp(maxVisibleToasts, 1, 10);
 
-        ImGui.SameLine(0, 24);
+        ImGui.SameLine(0, Px(24));
         ImGui.TextColored(UIConstants.TextSecondary, Lang.ToastDurationLabel);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(90);
+        ImGui.SetNextItemWidth(Px(90));
         ImGui.SliderFloat("##setupToastDuration", ref toastDurationSeconds, 1.5f, 9.0f, "%.1fs");
 
         ImGui.Spacing();
@@ -465,7 +466,7 @@ public class SetupWindow : Window, IDisposable
             ImGui.SameLine();
             ImGui.TextColored(UIConstants.TextSecondary, Lang.EventReminderMinutesLabel);
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(80);
+            ImGui.SetNextItemWidth(Px(80));
             ImGui.DragInt("##setupEventReminderMin", ref eventReminderMinutes, 1, 5, 60);
             eventReminderMinutes = Math.Clamp(eventReminderMinutes, 5, 60);
         }
@@ -485,7 +486,7 @@ public class SetupWindow : Window, IDisposable
         ImGui.SameLine();
         ImGui.TextColored(UIConstants.TextPrimary, Lang.BoostOpenVenues);
 
-        ImGui.SameLine(0, 24);
+        ImGui.SameLine(0, Px(24));
         UIConstants.Toggle("##setupAutoPull", ref autoPullOnStartup);
         ImGui.SameLine();
         ImGui.TextColored(UIConstants.TextPrimary, Lang.AutoPullCfg);

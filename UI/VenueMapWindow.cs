@@ -10,10 +10,11 @@ using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using VenueMapper.Models;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
-public partial class VenueMapWindow : Window, IDisposable
+public partial class VenueMapWindow : VmWindow, IDisposable
 {
     private readonly VenueMapperPlugin plugin;
     private string currentFloorName = string.Empty;
@@ -120,7 +121,7 @@ public partial class VenueMapWindow : Window, IDisposable
             Size = savedSize.Value;
     }
 
-    public override void PreDraw()
+    protected override void OnPreDraw()
     {
         if (_wasClosed) { _fadeAlpha = 0f; _wasClosed = false; }
         _fadeAlpha = MathF.Min(1f, _fadeAlpha + ImGui.GetIO().DeltaTime * (1f / 0.30f));
@@ -134,13 +135,13 @@ public partial class VenueMapWindow : Window, IDisposable
         ImGui.PushStyleColor(ImGuiCol.ResizeGripActive,  Vector4.Zero);
 
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Px(12, 8));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
     }
 
-    private const float FrameCut = 12f;
-    private const float TitleBarH = 30f;
-    private const float TitleToolSize = 24f;
+    private static float FrameCut => Px(12f);
+    private static float TitleBarH => Px(30f);
+    private static float TitleToolSize => Px(24f);
     private Vector2 titleMin, titleMax;
 
     private void DrawWindowFrame()
@@ -157,21 +158,27 @@ public partial class VenueMapWindow : Window, IDisposable
         var avail = ImGui.GetContentRegionAvail().X;
         var lineH = ImGui.GetTextLineHeight();
         var a = ImGui.GetStyle().Alpha;
-        const float toolGap = 2f;
+        var toolGap = Px(2f);
         const int toolCount = 4;
         var toolsW = TitleToolSize * toolCount + toolGap * (toolCount - 1);
-        var dragW = Math.Max(avail - toolsW - 8f, 40f);
+        var dragW = Math.Max(avail - toolsW - Px(8f), Px(40f));
 
         ImGui.Dummy(new Vector2(dragW, TitleBarH));
         titleMin = start;
         titleMax = start + new Vector2(dragW, TitleBarH);
 
-        HudIcons.Crystal(dl, new Vector2(start.X + 6f, start.Y + TitleBarH / 2f), lineH * 1.1f,
+        HudIcons.Crystal(dl, new Vector2(start.X + Px(6f), start.Y + TitleBarH / 2f), lineH * 1.1f,
             U32(UIConstants.WithAlpha(UIConstants.Glow, a)));
-        var shownTitle = UIConstants.FitText(rawTitle, dragW - 24f);
+        var testing = ChangelogData.IsTestingBuild;
+        var tagW = testing ? ImGui.CalcTextSize(Lang.TestingTag).X * 0.8f + Px(18f) : 0f;
+        var shownTitle = UIConstants.FitText(rawTitle, dragW - Px(24f) - tagW);
+        var titleY = start.Y + (TitleBarH - lineH) / 2f;
         if (UIConstants.OverrideMode != ColorOverrideMode.Hacker)
-            dl.AddText(new Vector2(start.X + 20f, start.Y + (TitleBarH - lineH) / 2f),
-                U32(UIConstants.WithAlpha(UIConstants.Heading, a)), shownTitle);
+        {
+            dl.AddText(new Vector2(start.X + Px(20f), titleY), U32(UIConstants.WithAlpha(UIConstants.Heading, a)), shownTitle);
+            if (testing)
+                DrawPill(dl, start.X + Px(28f) + ImGui.CalcTextSize(shownTitle).X, titleY, Lang.TestingTag, UIConstants.Warning);
+        }
         if (shownTitle != rawTitle && ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(titleMin, titleMax))
             ImGui.SetTooltip(rawTitle);
         if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(titleMin, titleMax))
@@ -196,9 +203,9 @@ public partial class VenueMapWindow : Window, IDisposable
         var winPos = ImGui.GetWindowPos();
         var winW = ImGui.GetWindowSize().X;
         if (!minimized)
-            UIConstants.DrawTrimRule(dl, winPos.X + 14f, winPos.X + winW - 14f, start.Y + TitleBarH + 2f);
+            UIConstants.DrawTrimRule(dl, winPos.X + Px(14f), winPos.X + winW - Px(14f), start.Y + TitleBarH + Px(2f));
         ImGui.SetCursorScreenPos(new Vector2(start.X, start.Y + TitleBarH));
-        ImGui.Dummy(new Vector2(0, 8f));
+        ImGui.Dummy(Px(0, 8f));
     }
 
     private static bool TitleTool(string id, FontAwesomeIcon icon, string? tooltip)
@@ -209,15 +216,15 @@ public partial class VenueMapWindow : Window, IDisposable
         var hovered = ImGui.IsItemHovered();
         var dl = ImGui.GetWindowDrawList();
         if (hovered)
-            dl.AddRectFilled(pos, pos + size, U32(UIConstants.CardBackground), 3f);
-        UIConstants.DrawIconCentered(dl, UiBuilder.IconFont.FontSize, pos + size / 2f, icon,
+            dl.AddRectFilled(pos, pos + size, U32(UIConstants.CardBackground), Px(3f));
+        UIConstants.DrawIconCentered(dl, UiScale.SizeOf(UiScale.IconFont), pos + size / 2f, icon,
             U32(hovered ? UIConstants.TextPrimary : UIConstants.TextSecondary));
         if (hovered && tooltip != null)
             ImGui.SetTooltip(tooltip);
         return clicked;
     }
 
-    public override void PostDraw()
+    protected override void OnPostDraw()
     {
         ImGui.PopStyleVar(4);
         ImGui.PopStyleColor(4);
@@ -226,7 +233,7 @@ public partial class VenueMapWindow : Window, IDisposable
     public void Stage(string tab, Vector2 size)
     {
         var viewport = ImGui.GetMainViewport().Size;
-        pendingResetPos = Vector2.Max(Vector2.Zero, (viewport - size * ImGuiHelpers.GlobalScale) / 2f);
+        pendingResetPos = Vector2.Max(Vector2.Zero, (viewport - size * UiScale.S) / 2f);
         pendingResetSize = size;
         rawTitle = DefaultTitle;
         minimized = false;
@@ -249,6 +256,19 @@ public partial class VenueMapWindow : Window, IDisposable
     public void ShowEvents() { selectEvtTab = true; }
     public void ShowFestivals() { selectFesTab = true; }
     public void ShowSettings() { selectSettingsTab = true; }
+
+    private string? forcedTab;
+
+    public void OpenOnTab(string tab)
+    {
+        forcedTab = tab;
+        if (IsOpen && minimized)
+        {
+            minimized = false;
+            restorePending = true;
+        }
+        IsOpen = true;
+    }
 
     private bool IsMapAvailable(VenueConfig config)
         => plugin.PositionTracker.GetVenueAtCurrentPlotIncludingGarden(config) != null
@@ -343,23 +363,23 @@ public partial class VenueMapWindow : Window, IDisposable
     {
         _wasClosed = true;
         plugin.Configuration.WindowPosition = ImGui.GetWindowPos();
-        plugin.Configuration.WindowSize = minimized ? restoreSize * ImGuiHelpers.GlobalScale : ImGui.GetWindowSize();
+        plugin.Configuration.WindowSize = minimized ? restoreSize : ImGui.GetWindowSize() / UiScale.S;
         plugin.Configuration.Save();
     }
 
     private readonly Dictionary<string, float> navTabAnim = new();
 
-    private const float NavTabPadX = 10f;
-    private const float NavTabGap = 6f;
+    private static float NavTabPadX => Px(10f);
+    private static float NavTabGap => Px(6f);
 
     private bool DrawNavTab(string id, FontAwesomeIcon icon, string label, bool active, bool disabled = false)
     {
-        var iconFont = UiBuilder.IconFont;
+        var iconFont = UiScale.IconFont;
         var iconStr = icon.ToIconString();
         var iconSz = CalcIconSize(iconStr);
         var labelSz = ImGui.CalcTextSize(label);
 
-        var height = ImGui.GetFrameHeight() + 6f;
+        var height = ImGui.GetFrameHeight() + Px(6f);
         var collapsedW = iconSz.X + NavTabPadX * 2;
         var expandedW = iconSz.X + NavTabGap + labelSz.X + NavTabPadX * 2;
 
@@ -386,7 +406,7 @@ public partial class VenueMapWindow : Window, IDisposable
         {
             var barW = w * t;
             var barX = pos.X + (w - barW) / 2f;
-            dl.AddRectFilled(new Vector2(barX, pos.Y + height - 2f), new Vector2(barX + barW, pos.Y + height),
+            dl.AddRectFilled(new Vector2(barX, pos.Y + height - Px(2f)), new Vector2(barX + barW, pos.Y + height),
                 ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Accent, t)));
         }
 
@@ -396,7 +416,7 @@ public partial class VenueMapWindow : Window, IDisposable
 
         var iconX = pos.X + NavTabPadX;
         var iconY = pos.Y + (height - iconSz.Y) * 0.5f;
-        dl.AddText(iconFont, iconFont.FontSize, new Vector2(iconX, iconY), ImGui.ColorConvertFloat4ToU32(iconCol), iconStr);
+        dl.AddText(iconFont, UiScale.SizeOf(iconFont), new Vector2(iconX, iconY), ImGui.ColorConvertFloat4ToU32(iconCol), iconStr);
 
         if (t > 0.05f)
         {
@@ -411,13 +431,13 @@ public partial class VenueMapWindow : Window, IDisposable
     private bool minimized;
     private bool restorePending;
     private Vector2 restoreSize = DefaultWindowSize;
-    private const float MinimizedHeight = TitleBarH + 18f;
+    private const float MinimizedHeight = 48f;
 
     private void ToggleMinimize()
     {
         if (!minimized)
         {
-            restoreSize = ImGui.GetWindowSize() / ImGuiHelpers.GlobalScale;
+            restoreSize = ImGui.GetWindowSize() / UiScale.S;
             minimized = true;
         }
         else
@@ -504,6 +524,8 @@ public partial class VenueMapWindow : Window, IDisposable
         if (selectSettingsTab) currentTab = "set";
         if (selectEggTab) currentTab = "egg";
         if (selectAbtTab) currentTab = "abt";
+        if (forcedTab != null) currentTab = forcedTab;
+        forcedTab = null;
         selectMapTab = selectDirTab = selectEvtTab = selectFesTab = selectSettingsTab = selectEggTab = selectAbtTab = false;
 
         if (currentTab == "map" && !inVenue) currentTab = "dir";
@@ -547,7 +569,7 @@ public partial class VenueMapWindow : Window, IDisposable
             }
 
             if (i < navTabs.Length - 1)
-                ImGui.SameLine(0, 2);
+                ImGui.SameLine(0, Px(2));
         }
 
         var tabBottom = ImGui.GetItemRectMax().Y;
@@ -559,6 +581,7 @@ public partial class VenueMapWindow : Window, IDisposable
         ImGui.Spacing();
 
         SetActiveTab(currentTab);
+        Services.FrameTimer.Note($"main tab {currentTab}");
         switch (currentTab)
         {
             case "map":
@@ -596,7 +619,7 @@ public partial class VenueMapWindow : Window, IDisposable
 
     private static Vector2 CalcIconSize(string iconStr)
     {
-        using (ImRaii.PushFont(UiBuilder.IconFont))
+        using (ImRaii.PushFont(UiScale.IconFont))
             return ImGui.CalcTextSize(iconStr);
     }
 
@@ -724,11 +747,11 @@ public partial class VenueMapWindow : Window, IDisposable
         var todayCount = venues.Count(IsVenueOpenTodayCached);
         var festivalCount = config.Festivals.Count(f => f.IsLive(now));
 
-        const float gap = 6f;
+        var gap = Px(6f);
         var avW = ImGui.GetContentRegionAvail().X;
         var tileW = (avW - gap * 2f) / 3f;
         var lineH = ImGui.GetTextLineHeight();
-        var tileH = lineH * 2.3f + 10f;
+        var tileH = lineH * 2.3f + Px(10f);
 
         if (StatTile("##statOpen", openCount, Lang.StatOpenNow, UIConstants.Success, tileW, tileH, quickOpen))
             quickOpen = !quickOpen;
@@ -738,7 +761,7 @@ public partial class VenueMapWindow : Window, IDisposable
         ImGui.SameLine(0, gap);
         if (StatTile("##statFestivals", festivalCount, Lang.StatFestivalsLive, UIConstants.Rose, tileW, tileH, false))
             selectFesTab = true;
-        ImGui.Dummy(new Vector2(0, 2f));
+        ImGui.Dummy(Px(0, 2f));
     }
 
     private static bool StatTile(string id, int value, string label, Vector4 color, float width, float height, bool active)
@@ -749,15 +772,15 @@ public partial class VenueMapWindow : Window, IDisposable
         var dl = ImGui.GetWindowDrawList();
         var max = pos + new Vector2(width, height);
 
-        dl.AddRectFilled(pos, max, U32(hovered ? UIConstants.Hover : UIConstants.PanelRaised), 3f);
-        dl.AddRect(pos, max, U32(active ? UIConstants.WithAlpha(UIConstants.Accent, 0.7f) : UIConstants.Line), 3f, ImDrawFlags.None, 1f);
+        dl.AddRectFilled(pos, max, U32(hovered ? UIConstants.Hover : UIConstants.PanelRaised), Px(3f));
+        dl.AddRect(pos, max, U32(active ? UIConstants.WithAlpha(UIConstants.Accent, 0.7f) : UIConstants.Line), Px(3f), ImDrawFlags.None, Px(1f));
 
         var font = ImGui.GetFont();
         var big = ImGui.GetFontSize() * 1.35f;
         var text = value.ToString();
-        dl.AddText(font, big, pos + new Vector2(9f, 4f), U32(value > 0 ? color : UIConstants.TextMuted), text);
-        var labelText = UIConstants.FitText(label, width - 14f);
-        dl.AddText(pos + new Vector2(9f, 4f + big + 1f), U32(UIConstants.TextMuted), labelText);
+        dl.AddText(font, big, pos + Px(9f, 4f), U32(value > 0 ? color : UIConstants.TextMuted), text);
+        var labelText = UIConstants.FitText(label, width - Px(14f));
+        dl.AddText(pos + new Vector2(Px(9f), Px(4f) + big + Px(1f)), U32(UIConstants.TextMuted), labelText);
         if (hovered && labelText != label)
             ImGui.SetTooltip(label);
         return clicked;
@@ -770,13 +793,13 @@ public partial class VenueMapWindow : Window, IDisposable
         QuickChip("##qToday", Lang.ChipOpenToday, ref quickToday, false);
         if (plugin.PositionTracker.CurrentDatacenter.Length > 0)
             QuickChip("##qMyDc", Lang.ChipMyDatacenter, ref quickMyDc, false);
-        ImGui.Dummy(new Vector2(0, 2f));
+        ImGui.Dummy(Px(0, 2f));
     }
 
     private static void QuickChip(string id, string label, ref bool value, bool first)
     {
         var textSize = ImGui.CalcTextSize(label);
-        var size = new Vector2(textSize.X + 20f, textSize.Y + 6f);
+        var size = new Vector2(textSize.X + Px(20f), textSize.Y + Px(6f));
         if (!first)
             UIConstants.FlowNext(size.X, 5f);
         var pos = ImGui.GetCursorScreenPos();
@@ -789,8 +812,8 @@ public partial class VenueMapWindow : Window, IDisposable
         var accent = UIConstants.Accent;
 
         dl.AddRectFilled(pos, max, U32(value ? UIConstants.WithAlpha(accent, 0.14f) : hovered ? UIConstants.Hover : UIConstants.WithAlpha(UIConstants.PanelRaised, 0.8f)), r);
-        dl.AddRect(pos, max, U32(value ? UIConstants.WithAlpha(accent, 0.7f) : UIConstants.LineStrong), r, ImDrawFlags.None, 1f);
-        dl.AddText(pos + new Vector2(10f, 3f), U32(value ? accent : hovered ? UIConstants.TextPrimary : UIConstants.TextSecondary), label);
+        dl.AddRect(pos, max, U32(value ? UIConstants.WithAlpha(accent, 0.7f) : UIConstants.LineStrong), r, ImDrawFlags.None, Px(1f));
+        dl.AddText(pos + Px(10f, 3f), U32(value ? accent : hovered ? UIConstants.TextPrimary : UIConstants.TextSecondary), label);
     }
 
     private void DrawVenueGroup(string title, List<Venue> venues, Venue? hereVenue, bool collapsible)
@@ -801,7 +824,7 @@ public partial class VenueMapWindow : Window, IDisposable
         var pos = ImGui.GetCursorScreenPos();
         var avW = ImGui.GetContentRegionAvail().X;
         var lineH = ImGui.GetTextLineHeight();
-        var headerH = lineH + 8f;
+        var headerH = lineH + Px(8f);
         var expanded = !collapsible || otherGroupOpen;
 
         var clicked = ImGui.InvisibleButton($"##group_{title}", new Vector2(avW, headerH));
@@ -809,37 +832,37 @@ public partial class VenueMapWindow : Window, IDisposable
         if (clicked && collapsible)
             otherGroupOpen = !otherGroupOpen;
 
-        var y = pos.Y + (headerH - lineH) / 2f + 2f;
-        var x = pos.X + 2f;
+        var y = pos.Y + (headerH - lineH) / 2f + Px(2f);
+        var x = pos.X + Px(2f);
         if (collapsible)
         {
             var chevron = (expanded ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight).ToIconString();
-            var iconFont = UiBuilder.IconFont;
-            var iconSize = iconFont.FontSize * 0.7f;
-            dl.AddText(iconFont, iconSize, new Vector2(x, pos.Y + (headerH - iconSize) / 2f + 2f),
+            var iconFont = UiScale.IconFont;
+            var iconSize = UiScale.SizeOf(iconFont) * 0.7f;
+            dl.AddText(iconFont, iconSize, new Vector2(x, pos.Y + (headerH - iconSize) / 2f + Px(2f)),
                 U32(hovered ? UIConstants.Accent : UIConstants.TextMuted), chevron);
             x += 14f;
         }
         dl.AddText(new Vector2(x, y), U32(UIConstants.Heading), title.ToUpperInvariant());
         var count = venues.Count.ToString();
-        dl.AddText(new Vector2(pos.X + avW - ImGui.CalcTextSize(count).X - 4f, y), U32(UIConstants.TextMuted), count);
+        dl.AddText(new Vector2(pos.X + avW - ImGui.CalcTextSize(count).X - Px(4f), y), U32(UIConstants.TextMuted), count);
 
         if (!expanded)
         {
             var more = Lang.DirShowMore(venues.Count);
             var moreY = pos.Y + headerH;
             ImGui.SetCursorScreenPos(new Vector2(pos.X, moreY));
-            if (ImGui.InvisibleButton($"##groupMore_{title}", new Vector2(avW, lineH + 10f)))
+            if (ImGui.InvisibleButton($"##groupMore_{title}", new Vector2(avW, lineH + Px(10f))))
                 otherGroupOpen = true;
             var moreHovered = ImGui.IsItemHovered();
             dl.AddLine(new Vector2(pos.X, moreY), new Vector2(pos.X + avW, moreY), U32(UIConstants.Line));
-            dl.AddText(new Vector2(pos.X + RowPadX + 14f, moreY + 5f), U32(moreHovered ? UIConstants.Accent : UIConstants.TextMuted), more);
+            dl.AddText(new Vector2(pos.X + RowPadX + Px(14f), moreY + Px(5f)), U32(moreHovered ? UIConstants.Accent : UIConstants.TextMuted), more);
             return;
         }
 
         for (var i = 0; i < venues.Count; i++)
             DrawVenueRow(venues[i], i == 0, venues[i] == hereVenue);
-        ImGui.Dummy(new Vector2(0, 4f));
+        ImGui.Dummy(Px(0, 4f));
     }
 
     private void DrawEnterVenueHint()
@@ -908,8 +931,10 @@ public partial class VenueMapWindow : Window, IDisposable
                             ?? detectedFloor
                             ?? floors.FirstOrDefault();
 
-        DrawHeaderBar(currentVenue, UIConstants.DisplayName(currentVenue.Name).ToUpperInvariant(),
-            selectedFloor != null ? TranslateFloorName(selectedFloor.Name) : "-");
+        var floorLabel = selectedFloor != null ? TranslateFloorName(selectedFloor.Name) : "-";
+        if (ReferenceEquals(currentVenue, plugin.PositionTracker.PreviewVenue))
+            floorLabel = $"{Lang.FestivalPreviewBadge} · {floorLabel}";
+        DrawHeaderBar(currentVenue, UIConstants.DisplayName(currentVenue.Name).ToUpperInvariant(), floorLabel);
         ImGui.Spacing();
         DrawFloorTabs(floors, ref selectedFloor);
         currentFloorName = selectedFloor?.Name ?? string.Empty;
@@ -1008,8 +1033,10 @@ public partial class VenueMapWindow : Window, IDisposable
     {
         var now = DateTime.UtcNow;
         var status = festival.CurrentDay(now) is { } today
-            ? $"{Lang.FestivalLive} · {Lang.FestivalUntil(UIConstants.FormatServerTime(today.End))}"
+            ? $"{Lang.FestivalLive} · {Lang.FestivalUntil(TimeFormat.Time(today.End))}"
             : FestivalWhenText(festival, now);
+        if (festival.IsLocalPreview)
+            status = $"{Lang.FestivalPreviewBadge} · {status}";
         DrawHeaderBar(null, festival.Name.ToUpperInvariant(), status);
         ImGui.Spacing();
         DrawGuideBar();
@@ -1034,9 +1061,9 @@ public partial class VenueMapWindow : Window, IDisposable
         var lsLabel = lsLoaded ? "Lifestream" : $"Lifestream: {Lang.NotInstalled}";
         const float dotSpace = 12f;
         ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetContentRegionMax().X - ImGui.CalcTextSize(lsLabel).X - dotSpace));
-        var dotPos = ImGui.GetCursorScreenPos() + new Vector2(3f, lineH * 0.5f);
+        var dotPos = ImGui.GetCursorScreenPos() + new Vector2(Px(3f), lineH * 0.5f);
         var pulse = (MathF.Sin((float)ImGui.GetTime() * 2.5f) + 1f) / 2f;
-        dl.AddCircleFilled(dotPos, 3f, ImGui.ColorConvertFloat4ToU32(lsLoaded
+        dl.AddCircleFilled(dotPos, Px(3f), ImGui.ColorConvertFloat4ToU32(lsLoaded
             ? UIConstants.WithAlpha(UIConstants.Success, 0.35f + 0.65f * pulse)
             : UIConstants.Rose));
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + dotSpace);
@@ -1047,8 +1074,8 @@ public partial class VenueMapWindow : Window, IDisposable
         var y = ImGui.GetCursorScreenPos().Y;
         var x0 = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMin().X;
         var x1 = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
-        dl.AddLine(new Vector2(x0, y), new Vector2(x1, y), ImGui.ColorConvertFloat4ToU32(UIConstants.Line), 1f);
-        ImGui.Dummy(new Vector2(0, 2));
+        dl.AddLine(new Vector2(x0, y), new Vector2(x1, y), ImGui.ColorConvertFloat4ToU32(UIConstants.Line), Px(1f));
+        ImGui.Dummy(Px(0, 2));
     }
 
     private void DrawDirectoryFilters()
@@ -1057,24 +1084,24 @@ public partial class VenueMapWindow : Window, IDisposable
 
         using var colors = ImRaii.PushColor(ImGuiCol.FrameBg, UIConstants.WithAlpha(UIConstants.CardBackground, 0.9f))
                                  .Push(ImGuiCol.Border, UIConstants.GlowDim);
-        using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, 1f)
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, Px(1f))
                                 .Push(ImGuiStyleVar.FrameRounding, UIConstants.ChipRounding);
 
         var toggleGlyph = (showHidden ? FontAwesomeIcon.Eye : FontAwesomeIcon.EyeSlash).ToIconString();
         var crownGlyph = FontAwesomeIcon.Crown.ToIconString();
-        var toggleW = CalcIconSize(toggleGlyph).X + 12f;
-        var crownW = CalcIconSize(crownGlyph).X + 12f;
+        var toggleW = CalcIconSize(toggleGlyph).X + Px(12f);
+        var crownW = CalcIconSize(crownGlyph).X + Px(12f);
 
-        ImGui.SetNextItemWidth(avW - toggleW - crownW - 8);
+        ImGui.SetNextItemWidth(avW - toggleW - crownW - Px(8));
         ImGui.InputTextWithHint("##venueSearch", Lang.Search, ref searchText, 128);
 
-        ImGui.SameLine(0, 4);
+        ImGui.SameLine(0, Px(4));
         if (FilterIconButton($"{toggleGlyph}##showHidden", toggleW, showHidden, UIConstants.Glow, null))
             showHidden = !showHidden;
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(Lang.ShowHidden);
 
-        ImGui.SameLine(0, 4);
+        ImGui.SameLine(0, Px(4));
         if (FilterIconButton($"{crownGlyph}##showOwnedOnly", crownW, showOwnedOnly, UIConstants.GoldAccent,
                 showOwnedOnly ? UIConstants.GoldAccent : UIConstants.TextPrimary))
             showOwnedOnly = !showOwnedOnly;
@@ -1092,7 +1119,7 @@ public partial class VenueMapWindow : Window, IDisposable
                                  .Push(ImGuiCol.ButtonHovered, UIConstants.WithAlpha(accent, 0.4f))
                                  .Push(ImGuiCol.ButtonActive, UIConstants.WithAlpha(accent, 0.5f))
                                  .Push(ImGuiCol.Text, text ?? Vector4.Zero, text.HasValue);
-        using var font = ImRaii.PushFont(UiBuilder.IconFont);
+        using var font = ImRaii.PushFont(UiScale.IconFont);
         return ImGui.Button(label, new Vector2(width, 0));
     }
 
@@ -1128,9 +1155,9 @@ public partial class VenueMapWindow : Window, IDisposable
 
         if (hasServerFilter)
         {
-            ImGui.SameLine(0, 4);
+            ImGui.SameLine(0, Px(4));
             var srvLabel = selectedServers.Count == 0 ? Lang.AllServers : string.Join(", ", selectedServers);
-            UIConstants.StyledCombo("##srvFilter", srvLabel, avW * 0.5f - 2f, () =>
+            UIConstants.StyledCombo("##srvFilter", srvLabel, avW * 0.5f - Px(2f), () =>
             {
                 if (ImGui.Selectable(Lang.AllServers, selectedServers.Count == 0))
                     selectedServers.Clear();
@@ -1153,9 +1180,9 @@ public partial class VenueMapWindow : Window, IDisposable
         }
     }
 
-    private const float RowPadX = 12f;
-    private const float RowPadY = 9f;
-    private const float RowLineGap = 3f;
+    private static float RowPadX => Px(12f);
+    private static float RowPadY => Px(9f);
+    private static float RowLineGap => Px(3f);
 
     private static uint U32(Vector4 c) => ImGui.ColorConvertFloat4ToU32(c);
 
@@ -1181,7 +1208,7 @@ public partial class VenueMapWindow : Window, IDisposable
         VenueEvent? next = null;
         foreach (var e in plugin.PartakeApi.GetEvents(v.TeamId))
         {
-            if (e.EndTime < now || e.StartTime - now > TimeSpan.FromDays(7) || string.IsNullOrWhiteSpace(e.Title)) continue;
+            if (e.EndTime < now || string.IsNullOrWhiteSpace(e.Title)) continue;
             if (next == null || e.StartTime < next.StartTime) next = e;
         }
         return next;
@@ -1201,7 +1228,7 @@ public partial class VenueMapWindow : Window, IDisposable
             : v.Colors == null ? UIConstants.TextPrimary
             : v.Colors.PrimaryVec;
 
-    private static string FormatAddress(string? address)
+    internal static string FormatAddress(string? address)
     {
         if (string.IsNullOrEmpty(address)) return "";
         var parts = address.Split(" - ");
@@ -1212,8 +1239,8 @@ public partial class VenueMapWindow : Window, IDisposable
 
     private static Vector2 TeleportButtonSize(bool prominent, float lineH)
         => prominent
-            ? new Vector2(ImGui.CalcTextSize(Lang.Visit).X + lineH + 22f, lineH + 12f)
-            : new Vector2(lineH + 14f, lineH + 12f);
+            ? new Vector2(ImGui.CalcTextSize(Lang.Visit).X + lineH + Px(22f), lineH + Px(12f))
+            : new Vector2(lineH + Px(14f), lineH + Px(12f));
 
     private void DrawVenueRow(Venue v, bool first, bool isHere)
     {
@@ -1233,7 +1260,7 @@ public partial class VenueMapWindow : Window, IDisposable
         var tpSize = TeleportButtonSize(isOpen && hasAddr, lineH);
         var rowMin = ImGui.GetCursorScreenPos();
         var rowMax = rowMin + new Vector2(avW, rowH);
-        var hitW = Math.Max(avW - tpSize.X - 10f, 60f);
+        var hitW = Math.Max(avW - tpSize.X - Px(10f), Px(60f));
 
         ImGui.InvisibleButton($"##venue_{v.VenueId}", new Vector2(hitW, rowH));
         ImGui.SetItemAllowOverlap();
@@ -1251,20 +1278,20 @@ public partial class VenueMapWindow : Window, IDisposable
             var right = U32(UIConstants.Mix(UIConstants.Background, secondary, strength * 0.5f));
             dl.AddRectFilledMultiColor(rowMin, rowMax, left, right, right, left);
         }
-        var barMin = new Vector2(rowMin.X, rowMin.Y + 7f);
-        var barMax = new Vector2(rowMin.X + 3f, rowMax.Y - 7f);
+        var barMin = new Vector2(rowMin.X, rowMin.Y + Px(7f));
+        var barMax = new Vector2(rowMin.X + Px(3f), rowMax.Y - Px(7f));
         if (rowHot)
-            dl.AddRectFilled(barMin - new Vector2(0f, 2f), barMax + new Vector2(3f, 2f), U32(UIConstants.WithAlpha(accent, 0.25f)), 2f);
+            dl.AddRectFilled(barMin - Px(0f, 2f), barMax + Px(3f, 2f), U32(UIConstants.WithAlpha(accent, 0.25f)), Px(2f));
         var barAlpha = rowHot || isHere ? 1f : 0.85f;
         var barTop = U32(UIConstants.WithAlpha(accent, barAlpha));
         var barBottom = U32(UIConstants.WithAlpha(secondary, barAlpha));
         dl.AddRectFilledMultiColor(barMin, barMax, barTop, barTop, barBottom, barBottom);
         if (UIConstants.IsDark(accent) || UIConstants.IsDark(secondary))
-            dl.AddRect(barMin - new Vector2(1f), barMax + new Vector2(1f), U32(UIConstants.WithAlpha(UIConstants.TextPrimary, 0.45f)), 2f, ImDrawFlags.None, 1f);
+            dl.AddRect(barMin - new Vector2(1f), barMax + new Vector2(1f), U32(UIConstants.WithAlpha(UIConstants.TextPrimary, 0.45f)), Px(2f), ImDrawFlags.None, Px(1f));
 
-        var textRight = rowMin.X + hitW - 4f;
+        var textRight = rowMin.X + hitW - Px(4f);
         if (isFav)
-            textRight = DrawFavStar(dl, v.VenueId, textRight, rowMin.Y + rowH / 2f, lineH) - 8f;
+            textRight = DrawFavStar(dl, v.VenueId, textRight, rowMin.Y + rowH / 2f, lineH) - Px(8f);
         var adSeen = plugin.PartyFinderAds.SeenAt(v.VenueId);
         if (adSeen != null)
         {
@@ -1284,9 +1311,9 @@ public partial class VenueMapWindow : Window, IDisposable
             }
         }
         if (rowHot && hasAddr)
-            textRight = DrawRowActions(v, textRight, rowMin.Y + rowH / 2f) - 8f;
+            textRight = DrawRowActions(v, textRight, rowMin.Y + rowH / 2f) - Px(8f);
         else if (statusText.Length > 0)
-            textRight = DrawRowStatus(dl, statusText, isOpen, textRight, rowMin.Y + rowH / 2f, lineH) - 10f;
+            textRight = DrawRowStatus(dl, statusText, isOpen, textRight, rowMin.Y + rowH / 2f, lineH) - Px(10f);
 
         DrawRowText(dl, v, rowMin, rowMax, textRight, lineH, rowHot, accent, gem, isHere, nextEvent);
 
@@ -1310,7 +1337,7 @@ public partial class VenueMapWindow : Window, IDisposable
             var (banner, _) = VenueBanner.Get(plugin, v);
             if (banner != null)
             {
-                var size = new Vector2(280f, 84f);
+                var size = Px(280f, 84f);
                 var (uv0, uv1) = VenueBanner.CoverUv(banner, size);
                 ImGui.Image(banner.Handle, size, uv0, uv1);
             }
@@ -1335,7 +1362,7 @@ public partial class VenueMapWindow : Window, IDisposable
     private float DrawRowActions(Venue v, float right, float centerY)
     {
         var size = ImGui.GetFrameHeight();
-        const float gap = 2f;
+        var gap = Px(2f);
         var actions = new List<(string Id, FontAwesomeIcon Icon, string Tip, Action Click)>
         {
             ("share", FontAwesomeIcon.ShareAlt, Lang.Share, () => ImGui.OpenPopup($"##share_{v.VenueId}")),
@@ -1367,8 +1394,8 @@ public partial class VenueMapWindow : Window, IDisposable
         if (!isOpen) return x;
 
         var pulse = (MathF.Sin((float)ImGui.GetTime() * 3f) + 1f) / 2f;
-        dl.AddCircleFilled(new Vector2(x - 8f, centerY), 3f, U32(UIConstants.WithAlpha(UIConstants.Success, 0.35f + 0.65f * pulse)));
-        return x - 13f;
+        dl.AddCircleFilled(new Vector2(x - Px(8f), centerY), Px(3f), U32(UIConstants.WithAlpha(UIConstants.Success, 0.35f + 0.65f * pulse)));
+        return x - Px(13f);
     }
 
     private static void DrawRowText(ImDrawListPtr dl, Venue v, Vector2 rowMin, Vector2 rowMax, float textRight, float lineH,
@@ -1376,21 +1403,21 @@ public partial class VenueMapWindow : Window, IDisposable
     {
         var x = rowMin.X + RowPadX;
         var y = rowMin.Y + RowPadY;
-        var nameX = x + 14f;
+        var nameX = x + Px(14f);
 
-        dl.PushClipRect(new Vector2(x - 4f, rowMin.Y), new Vector2(textRight, rowMax.Y), true);
+        dl.PushClipRect(new Vector2(x - Px(4f), rowMin.Y), new Vector2(textRight, rowMax.Y), true);
 
-        var gemCenter = new Vector2(x + 3.5f, y + lineH / 2f);
+        var gemCenter = new Vector2(x + Px(3.5f), y + lineH / 2f);
         UIConstants.DrawGem(dl, gemCenter, 3.5f, gem);
         if (UIConstants.IsDark(gem))
-            dl.AddQuad(gemCenter + new Vector2(0, -3.5f), gemCenter + new Vector2(3.5f, 0), gemCenter + new Vector2(0, 3.5f), gemCenter + new Vector2(-3.5f, 0),
+            dl.AddQuad(gemCenter + Px(0, -3.5f), gemCenter + Px(3.5f, 0), gemCenter + Px(0, 3.5f), gemCenter + Px(-3.5f, 0),
                 U32(UIConstants.WithAlpha(UIConstants.TextPrimary, 0.6f)), 1f);
         var name = UIConstants.DisplayName(v.Name);
         UIConstants.AddTextReadable(dl, new Vector2(nameX, y), rowHot ? UIConstants.Lighten(accent, 0.12f) : accent, name);
 
-        var cx = nameX + ImGui.CalcTextSize(name).X + 10f;
+        var cx = nameX + ImGui.CalcTextSize(name).X + Px(10f);
         if (isHere)
-            cx = DrawPill(dl, cx, y, Lang.Here2.Trim(), UIConstants.Success) + 6f;
+            cx = DrawPill(dl, cx, y, Lang.Here2.Trim(), UIConstants.Success) + Px(6f);
         if (v.Nsfw)
             DrawPill(dl, cx, y, Lang.NsfwBadge, UIConstants.Rose);
 
@@ -1400,12 +1427,15 @@ public partial class VenueMapWindow : Window, IDisposable
         if (nextEvent != null)
         {
             var evY = addrY + lineH + RowLineGap;
-            var iconFont = UiBuilder.IconFont;
+            var iconFont = UiScale.IconFont;
             var iconSize = lineH * 0.8f;
             dl.AddText(iconFont, iconSize, new Vector2(nameX, evY + (lineH - iconSize) / 2f),
                 U32(UIConstants.Accent), FontAwesomeIcon.CalendarAlt.ToIconString());
-            var when = $"{nextEvent.StartTime.ToString("ddd", Lang.Culture)} {UIConstants.FormatServerTime(nextEvent.StartTime)}";
-            dl.AddText(new Vector2(nameX + iconSize + 6f, evY), U32(UIConstants.TextSecondary), $"{UIConstants.DisplayName(nextEvent.Title)} · {when}");
+            var day = nextEvent.StartTime - DateTime.UtcNow > TimeSpan.FromDays(6)
+                ? TimeFormat.Day(nextEvent.StartTime, "ddd, MMM d")
+                : TimeFormat.Day(nextEvent.StartTime, "ddd");
+            var when = $"{day} {TimeFormat.Time(nextEvent.StartTime)}";
+            dl.AddText(new Vector2(nameX + iconSize + Px(6f), evY), U32(UIConstants.TextSecondary), $"{UIConstants.DisplayName(nextEvent.Title)} · {when}");
         }
 
         dl.PopClipRect();
@@ -1418,10 +1448,13 @@ public partial class VenueMapWindow : Window, IDisposable
         var fontSize = ImGui.GetFontSize() * scale;
         var size = ImGui.CalcTextSize(text) * scale;
         var lineH = ImGui.GetTextLineHeight();
-        var pad = new Vector2(5f, 1f);
+        var pad = Px(5f, 1f);
         var min = new Vector2(x, y + (lineH - size.Y - pad.Y * 2) / 2f);
         var max = min + size + pad * 2;
-        dl.AddRectFilled(min, max, U32(UIConstants.WithAlpha(color, 0.14f)), 2f);
+        var pulse = UIConstants.WarnPulse;
+        dl.AddRectFilled(min, max, U32(UIConstants.WithAlpha(color, 0.12f + 0.14f * pulse)), Px(2f));
+        dl.AddRect(min, max, U32(UIConstants.WithAlpha(color, 0.2f + 0.35f * pulse)), Px(2f), ImDrawFlags.None, Px(1f));
+        UIConstants.DrawShine(dl, min, max, 0.22f);
         dl.AddText(font, fontSize, min + pad, U32(color), text);
         return max.X;
     }
@@ -1443,10 +1476,10 @@ public partial class VenueMapWindow : Window, IDisposable
 
     private float DrawFavStar(ImDrawListPtr dl, string venueId, float right, float centerY, float lineH)
     {
-        var iconFont = UiBuilder.IconFont;
+        var iconFont = UiScale.IconFont;
         var glyph = FontAwesomeIcon.Star.ToIconString();
         var size = lineH * 1.05f;
-        var glyphSz = CalcIconSize(glyph) * (size / iconFont.FontSize);
+        var glyphSz = CalcIconSize(glyph) * (size / UiScale.SizeOf(iconFont));
         var pos = new Vector2(right - glyphSz.X, centerY - glyphSz.Y / 2f);
         var animating = favAnimStart.TryGetValue(venueId, out var t) && ImGui.GetTime() - t < 1.6;
         if (!animating)
@@ -1474,7 +1507,7 @@ public partial class VenueMapWindow : Window, IDisposable
         {
             var fillW = rowW * (progress / 0.45f);
             dl.AddRectFilled(rowMin, new Vector2(rowMin.X + fillW, rowMax.Y), U32(UIConstants.WithAlpha(gold, 0.12f)));
-            dl.AddRectFilled(new Vector2(rowMin.X + fillW - 2f, rowMin.Y), new Vector2(rowMin.X + fillW, rowMax.Y),
+            dl.AddRectFilled(new Vector2(rowMin.X + fillW - Px(2f), rowMin.Y), new Vector2(rowMin.X + fillW, rowMax.Y),
                 U32(UIConstants.WithAlpha(gold, 0.8f)));
         }
         else if (progress < 0.6f)
@@ -1534,12 +1567,12 @@ public partial class VenueMapWindow : Window, IDisposable
         var tpText = Lang.Teleporting.TrimEnd('.') + new string('.', dots);
         var tpSz = ImGui.CalcTextSize(tpText);
         var lineH = ImGui.GetTextLineHeight();
-        var totalW = lineH + 8f + tpSz.X;
+        var totalW = lineH + Px(8f) + tpSz.X;
         var x = rowMin.X + (rowMax.X - rowMin.X - totalW) * 0.5f;
         var y = rowMin.Y + (rowMax.Y - rowMin.Y - tpSz.Y) * 0.5f;
         var col = U32(UIConstants.WithAlpha(UIConstants.Glow, tpAlpha));
         HudIcons.Aetheryte(dl, new Vector2(x + lineH / 2f, y + lineH / 2f), lineH, col);
-        dl.AddText(new Vector2(x + lineH + 8f, y), col, tpText);
+        dl.AddText(new Vector2(x + lineH + Px(8f), y), col, tpText);
     }
 
     private static (bool Pressed, bool Hovered) TeleportGlyphButton(string id, ImDrawListPtr dl, Vector2 size,
@@ -1569,11 +1602,11 @@ public partial class VenueMapWindow : Window, IDisposable
         if (running)
             col = UIConstants.WithAlpha(col, 0.55f + 0.45f * (MathF.Sin((float)ImGui.GetTime() * 5f) + 1f) / 2f);
         var iconCenter = prominent
-            ? new Vector2(pos.X + 8f + lineH / 2f, pos.Y + size.Y / 2f)
+            ? new Vector2(pos.X + Px(8f) + lineH / 2f, pos.Y + size.Y / 2f)
             : pos + size / 2f;
         HudIcons.Aetheryte(dl, iconCenter, lineH, U32(col));
         if (prominent)
-            dl.AddText(new Vector2(pos.X + 8f + lineH + 5f, pos.Y + (size.Y - lineH) / 2f), U32(col), running ? "..." : Lang.Visit);
+            dl.AddText(new Vector2(pos.X + Px(8f) + lineH + Px(5f), pos.Y + (size.Y - lineH) / 2f), U32(col), running ? "..." : Lang.Visit);
 
         return (pressed && enabled, hovered);
     }
@@ -1703,8 +1736,8 @@ public partial class VenueMapWindow : Window, IDisposable
         var tint2 = venue != null ? VenuePalette(venue).Secondary : UIConstants.Heading;
 
         dl.AddRectFilledMultiColor(
-            new Vector2(winP.X, cy - 2),
-            new Vector2(winP.X + winW, cy + 30),
+            new Vector2(winP.X, cy - Px(2)),
+            new Vector2(winP.X + winW, cy + Px(30)),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(tint, 0.16f)),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(tint2, 0.10f)),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(tint2, 0f)),
@@ -1719,8 +1752,8 @@ public partial class VenueMapWindow : Window, IDisposable
 
         var lineY = ImGui.GetCursorScreenPos().Y;
         dl.AddLine(
-            new Vector2(winP.X + 8, lineY),
-            new Vector2(winP.X + winW - 8, lineY),
+            new Vector2(winP.X + Px(8), lineY),
+            new Vector2(winP.X + winW - Px(8), lineY),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Trim, 0.8f)), 1f);
     }
 
@@ -1728,15 +1761,15 @@ public partial class VenueMapWindow : Window, IDisposable
     {
         ImGui.TableSetupColumn("##hName",  ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableSetupColumn("##hFloor", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("##h3D",    ImGuiTableColumnFlags.WidthFixed, 50);
+        ImGui.TableSetupColumn("##h3D",    ImGuiTableColumnFlags.WidthFixed, Px(50));
 
         ImGui.TableNextRow();
 
         ImGui.TableSetColumnIndex(0);
-        var iconFont = UiBuilder.IconFont;
+        var iconFont = UiScale.IconFont;
         var infoGlyph = FontAwesomeIcon.InfoCircle.ToIconString();
         var infoIconSz = CalcIconSize(infoGlyph);
-        const float infoGap = 5f;
+        var infoGap = Px(5f);
 
         var nameW = ImGui.CalcTextSize(title).X;
         var lineH = ImGui.GetTextLineHeight();
@@ -1754,7 +1787,7 @@ public partial class VenueMapWindow : Window, IDisposable
         var titleCol = venue != null ? VenueAccent(venue) : UIConstants.Heading;
         var infoCol = nameHovered ? UIConstants.Accent : UIConstants.WithAlpha(titleCol, 0.6f);
         var iconY = namePos.Y + (lineH - infoIconSz.Y) * 0.5f;
-        dl.AddText(iconFont, iconFont.FontSize, new Vector2(namePos.X, iconY), ImGui.ColorConvertFloat4ToU32(infoCol),
+        dl.AddText(iconFont, UiScale.SizeOf(iconFont), new Vector2(namePos.X, iconY), ImGui.ColorConvertFloat4ToU32(infoCol),
             venue != null ? infoGlyph : FontAwesomeIcon.Flag.ToIconString());
         UIConstants.AddTextReadable(dl, new Vector2(namePos.X + infoIconSz.X + infoGap, namePos.Y),
             nameHovered ? UIConstants.Lighten(titleCol, 0.12f) : titleCol, title);
@@ -1765,27 +1798,38 @@ public partial class VenueMapWindow : Window, IDisposable
         colW = ImGui.GetColumnWidth();
         var rules = venue != null ? HouseRulesCard.RulesFor(venue, plugin.Configuration.Language) : Array.Empty<VenueRule>();
         var ruleGlyph = FontAwesomeIcon.BookOpen.ToIconString();
-        var ruleGlyphSize = CalcIconSize(ruleGlyph) * 0.75f;
-        var ruleLabel = $"{Lang.HouseRulesPill} {rules.Count}";
-        var pillW = rules.Count > 0 ? ImGui.CalcTextSize(ruleLabel).X + ruleGlyphSize.X + 18f : 0f;
-        var floorTotal = floorW + (pillW > 0f ? pillW + 8f : 0f);
+        var ruleGlyphSize = CalcIconSize(ruleGlyph) * 0.8f;
+        var ruleLabel = rules.Count.ToString();
+        var pillPadX = Px(7f);
+        var pillGap = Px(5f);
+        var pillW = rules.Count > 0 ? pillPadX * 2f + ruleGlyphSize.X + pillGap + ImGui.CalcTextSize(ruleLabel).X : 0f;
+        var floorTotal = floorW + (pillW > 0f ? pillW + Px(8f) : 0f);
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, (colW - floorTotal) / 2f));
         ImGui.TextColored(UIConstants.TextSecondary, floorStr);
         if (rules.Count > 0 && venue != null)
         {
-            ImGui.SameLine(0, 8f);
-            var pillPos = ImGui.GetCursorScreenPos();
-            var pillSize = new Vector2(pillW, lineH);
+            ImGui.SameLine(0, Px(8f));
+            var textPos = ImGui.GetCursorScreenPos();
+            var padY = Px(2f);
+            var pillPos = new Vector2(textPos.X, textPos.Y - padY);
+            var pillSize = new Vector2(pillW, lineH + padY * 2f);
+            ImGui.SetCursorScreenPos(pillPos);
             if (ImGui.InvisibleButton("##rulesPill", pillSize))
                 plugin.HouseRules.Show(venue);
             var pillHot = ImGui.IsItemHovered();
             var amber = UIConstants.Warning;
-            dl.AddRectFilled(pillPos, pillPos + pillSize, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(amber, pillHot ? 0.22f : 0.1f)), lineH / 2f);
-            dl.AddRect(pillPos, pillPos + pillSize, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(amber, 0.55f)), lineH / 2f, ImDrawFlags.None, 1f);
-            dl.AddText(iconFont, iconFont.FontSize * 0.75f, new Vector2(pillPos.X + 7f, pillPos.Y + (lineH - ruleGlyphSize.Y) / 2f),
-                ImGui.ColorConvertFloat4ToU32(amber), ruleGlyph);
-            dl.AddText(new Vector2(pillPos.X + 11f + ruleGlyphSize.X, pillPos.Y), ImGui.ColorConvertFloat4ToU32(amber), ruleLabel);
-            if (pillHot) ImGui.SetTooltip(Lang.HouseRulesShow);
+            var amberU = ImGui.ColorConvertFloat4ToU32(amber);
+            var radius = pillSize.Y / 2f;
+            dl.AddRectFilled(pillPos, pillPos + pillSize, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(amber, pillHot ? 0.24f : 0.12f)), radius);
+            dl.AddRect(pillPos, pillPos + pillSize, ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(amber, pillHot ? 0.9f : 0.55f)), radius, ImDrawFlags.None, Px(1f));
+            dl.AddText(iconFont, UiScale.SizeOf(iconFont) * 0.8f,
+                new Vector2(pillPos.X + pillPadX, pillPos.Y + (pillSize.Y - ruleGlyphSize.Y) / 2f), amberU, ruleGlyph);
+            dl.AddText(new Vector2(pillPos.X + pillPadX + ruleGlyphSize.X + pillGap, textPos.Y), amberU, ruleLabel);
+            if (pillHot)
+            {
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                ImGui.SetTooltip($"{Lang.HouseRulesShow} ({rules.Count})");
+            }
         }
 
         ImGui.TableSetColumnIndex(2);
@@ -1802,7 +1846,7 @@ public partial class VenueMapWindow : Window, IDisposable
     private void DrawFloorTabs(IReadOnlyList<Floor> floors, ref Floor? selectedFloor)
     {
         if (floors.Count == 0) return;
-        const float gap = 6f;
+        var gap = Px(6f);
         var totalGap = gap * (floors.Count - 1);
         var tabW = (ImGui.GetContentRegionAvail().X - totalGap) / floors.Count;
 
@@ -1819,7 +1863,7 @@ public partial class VenueMapWindow : Window, IDisposable
                          .Push(ImGuiCol.Border,        active ? UIConstants.GlowBright : UIConstants.GlowDim))
             using (ImRaii.PushStyle(ImGuiStyleVar.FrameBorderSize, active ? 2f : 1f).Push(ImGuiStyleVar.FrameRounding, 0f))
             {
-                if (ImGui.Button(TranslateFloorName(f.Name), new Vector2(tabW, 28)))
+                if (ImGui.Button(TranslateFloorName(f.Name), new Vector2(tabW, Px(28))))
                     selectedFloor = f;
             }
 
@@ -1828,9 +1872,9 @@ public partial class VenueMapWindow : Window, IDisposable
                 var dl   = ImGui.GetWindowDrawList();
                 var imin = ImGui.GetItemRectMin();
                 var imax = ImGui.GetItemRectMax();
-                dl.AddLine(new Vector2(imin.X, imax.Y + 2), new Vector2(imax.X, imax.Y + 2),
+                dl.AddLine(new Vector2(imin.X, imax.Y + Px(2)), new Vector2(imax.X, imax.Y + Px(2)),
                     ImGui.ColorConvertFloat4ToU32(UIConstants.Accent), 3f);
-                dl.AddLine(new Vector2(imin.X, imax.Y + 6), new Vector2(imax.X, imax.Y + 6),
+                dl.AddLine(new Vector2(imin.X, imax.Y + Px(6)), new Vector2(imax.X, imax.Y + Px(6)),
                     ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Glow, 0.3f)), 2f);
             }
         }
@@ -1853,8 +1897,8 @@ public partial class VenueMapWindow : Window, IDisposable
             .ToList();
 
         var avW   = ImGui.GetContentRegionAvail().X;
-        var avH   = ImGui.GetContentRegionAvail().Y - 52f;
-        var mapSz = Math.Max(Math.Min(avW, avH), 160f);
+        var avH   = ImGui.GetContentRegionAvail().Y - Px(52f);
+        var mapSz = Math.Max(Math.Min(avW, avH), Px(160f));
 
         var mapInfo = mapId > 0 ? plugin.MapLoader.GetMapInfoByMapId(mapId) : null;
         mapInfo ??= plugin.MapLoader.GetMapInfo(territoryId, outdoorDistrict);
@@ -1948,7 +1992,7 @@ public partial class VenueMapWindow : Window, IDisposable
             var center = UvToScreen(focusU, focusV, uv0, uv1, mapMin, mapSz);
             var radiusPx = areaRadius * (sizeFactor / 100f) / 2048f / (uv1.X - uv0.X) * mapSz;
             dl.AddCircleFilled(center, radiusPx, U32(UIConstants.WithAlpha(UIConstants.Accent, 0.08f)), 64);
-            dl.AddCircle(center, radiusPx, U32(UIConstants.WithAlpha(UIConstants.Accent, 0.7f)), 64, 1.5f);
+            dl.AddCircle(center, radiusPx, U32(UIConstants.WithAlpha(UIConstants.Accent, 0.7f)), 64, Px(1.5f));
         }
 
         Service? hoveredSvc = null;
@@ -2017,23 +2061,23 @@ public partial class VenueMapWindow : Window, IDisposable
                 }
                 for (var i = 1; i < line.Count; i++)
                 {
-                    dl.AddLine(line[i - 1], line[i], U32(UIConstants.WithAlpha(UIConstants.Accent, 0.22f)), 6f);
-                    dl.AddLine(line[i - 1], line[i], U32(UIConstants.WithAlpha(UIConstants.Accent, 0.9f)), 2f);
+                    dl.AddLine(line[i - 1], line[i], U32(UIConstants.WithAlpha(UIConstants.Accent, 0.22f)), Px(6f));
+                    dl.AddLine(line[i - 1], line[i], U32(UIConstants.WithAlpha(UIConstants.Accent, 0.9f)), Px(2f));
                 }
-                var ring = MarkerRadius(mapSz) + 4f + (time * 0.8f % 1f) * 6f;
-                dl.AddCircle(target, ring, U32(UIConstants.WithAlpha(UIConstants.Accent, 0.7f)), 32, 1.5f);
+                var ring = MarkerRadius(mapSz) + Px(4f) + (time * 0.8f % 1f) * Px(6f);
+                dl.AddCircle(target, ring, U32(UIConstants.WithAlpha(UIConstants.Accent, 0.7f)), 32, Px(1.5f));
             }
             for (var wave = 0; wave < 3; wave++)
             {
                 var progress = ((time * 0.25f + wave * 0.33f) % 1.0f);
-                var radius = 6f + progress * 22f;
+                var radius = Px(6f + progress * 22f);
                 var alpha  = (1f - progress) * 0.4f;
                 dl.AddCircle(playerScreen, radius,
                     ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Accent, alpha)), 24, 1.5f);
             }
-            dl.AddCircleFilled(playerScreen, 5f,
+            dl.AddCircleFilled(playerScreen, Px(5f),
                 ImGui.ColorConvertFloat4ToU32(UIConstants.Accent), 16);
-            dl.AddCircle(playerScreen, 5f,
+            dl.AddCircle(playerScreen, Px(5f),
                 ImGui.ColorConvertFloat4ToU32(UIConstants.GlowBright), 16, 1.5f);
         }
 
@@ -2043,8 +2087,8 @@ public partial class VenueMapWindow : Window, IDisposable
         dl.PopClipRect();
 
         dl.AddRect(
-            new Vector2(mapMin.X - 1, mapMin.Y - 1),
-            new Vector2(mapMax.X + 1, mapMax.Y + 1),
+            new Vector2(mapMin.X - Px(1), mapMin.Y - Px(1)),
+            new Vector2(mapMax.X + Px(1), mapMax.Y + Px(1)),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Glow, 0.18f)),
             0f, ImDrawFlags.None, 3f);
         dl.AddRect(mapMin, mapMax,
@@ -2054,8 +2098,8 @@ public partial class VenueMapWindow : Window, IDisposable
         {
             var badge = $"{mapZoom / ZoomDefault:0.0}x";
             var bSz   = ImGui.CalcTextSize(badge);
-            var bMin  = new Vector2(mapMax.X - bSz.X - 8, mapMax.Y - bSz.Y - 5);
-            dl.AddRectFilled(bMin - new Vector2(4f, 2f), bMin + bSz + new Vector2(4f, 2f),
+            var bMin  = new Vector2(mapMax.X - bSz.X - Px(8), mapMax.Y - bSz.Y - Px(5));
+            dl.AddRectFilled(bMin - Px(4f, 2f), bMin + bSz + Px(4f, 2f),
                 ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Background, fullMap ? 0.75f : 0f)), 3f);
             dl.AddText(bMin,
                 ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.TextSecondary, fullMap ? 0.9f : 0.3f)), badge);
@@ -2075,26 +2119,26 @@ public partial class VenueMapWindow : Window, IDisposable
             var v = HousingMapLoader.WorldToUV(pin.World.Y, offsetY, sizeFactor);
             var pos = UvToScreen(u, v, uv0, uv1, mapMin, mapSz);
             var isCurrent = pin.Venue == highlight;
-            var radius = isCurrent ? 7f : 5.5f;
+            var radius = Px(isCurrent ? 7f : 5.5f);
 
             if (mapHovered && Vector2.DistanceSquared(mouse, pos) <= 12f * 12f)
                 hoveredPin = pin;
             var hot = hoveredPin == pin || isCurrent;
 
-            UIConstants.DrawGem(dl, pos, radius + 3f, UIConstants.Background);
-            UIConstants.DrawGem(dl, pos, radius + 1.5f, pin.Edge);
+            UIConstants.DrawGem(dl, pos, radius + Px(3f), UIConstants.Background);
+            UIConstants.DrawGem(dl, pos, radius + Px(1.5f), pin.Edge);
             UIConstants.DrawGem(dl, pos, radius, pin.Color);
             if (UIConstants.IsDark(pin.Color))
                 dl.AddQuad(pos + new Vector2(0, -radius), pos + new Vector2(radius, 0), pos + new Vector2(0, radius), pos + new Vector2(-radius, 0),
                     U32(UIConstants.WithAlpha(UIConstants.TextPrimary, 0.6f)), 1f);
             if (hot)
-                dl.AddQuad(pos + new Vector2(0, -radius - 3f), pos + new Vector2(radius + 3f, 0),
-                    pos + new Vector2(0, radius + 3f), pos + new Vector2(-radius - 3f, 0), U32(UIConstants.Accent), 1.2f);
+                dl.AddQuad(pos + new Vector2(0, -radius - Px(3f)), pos + new Vector2(radius + Px(3f), 0),
+                    pos + new Vector2(0, radius + Px(3f)), pos + new Vector2(-radius - Px(3f), 0), U32(UIConstants.Accent), 1.2f);
 
-            var label = UIConstants.FitText(pin.Label, 120f);
+            var label = UIConstants.FitText(pin.Label, Px(120f));
             var labelSz = ImGui.CalcTextSize(label);
-            var labelPos = new Vector2(pos.X + radius + 6f, pos.Y - lineH / 2f);
-            dl.AddRectFilled(labelPos - new Vector2(3f, 1f), labelPos + labelSz + new Vector2(3f, 1f),
+            var labelPos = new Vector2(pos.X + radius + Px(6f), pos.Y - lineH / 2f);
+            dl.AddRectFilled(labelPos - Px(3f, 1f), labelPos + labelSz + Px(3f, 1f),
                 U32(UIConstants.WithAlpha(UIConstants.Background, 0.78f)), 2f);
             dl.AddText(labelPos, U32(hot ? UIConstants.Lighten(pin.Color, 0.12f) : UIConstants.TextPrimary), label);
         }
@@ -2135,40 +2179,40 @@ public partial class VenueMapWindow : Window, IDisposable
             var gx  = mapMin.X + t * mapSz;
             var gy  = mapMin.Y + t * mapSz;
             var col = (g == divs / 2) ? mid : dim;
-            dl.AddLine(new Vector2(gx, mapMin.Y), new Vector2(gx, mapMax.Y), col, 1f);
-            dl.AddLine(new Vector2(mapMin.X, gy), new Vector2(mapMax.X, gy), col, 1f);
+            dl.AddLine(new Vector2(gx, mapMin.Y), new Vector2(gx, mapMax.Y), col, Px(1f));
+            dl.AddLine(new Vector2(mapMin.X, gy), new Vector2(mapMax.X, gy), col, Px(1f));
         }
 
         const float cL = 18f;
         var acc = ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Glow, 0.5f));
-        dl.AddLine(mapMin, new Vector2(mapMin.X + cL, mapMin.Y), acc, 2f);
-        dl.AddLine(mapMin, new Vector2(mapMin.X, mapMin.Y + cL), acc, 2f);
-        dl.AddLine(new Vector2(mapMax.X, mapMin.Y), new Vector2(mapMax.X - cL, mapMin.Y), acc, 2f);
-        dl.AddLine(new Vector2(mapMax.X, mapMin.Y), new Vector2(mapMax.X, mapMin.Y + cL), acc, 2f);
-        dl.AddLine(new Vector2(mapMin.X, mapMax.Y), new Vector2(mapMin.X + cL, mapMax.Y), acc, 2f);
-        dl.AddLine(new Vector2(mapMin.X, mapMax.Y), new Vector2(mapMin.X, mapMax.Y - cL), acc, 2f);
-        dl.AddLine(mapMax, new Vector2(mapMax.X - cL, mapMax.Y), acc, 2f);
-        dl.AddLine(mapMax, new Vector2(mapMax.X, mapMax.Y - cL), acc, 2f);
+        dl.AddLine(mapMin, new Vector2(mapMin.X + cL, mapMin.Y), acc, Px(2f));
+        dl.AddLine(mapMin, new Vector2(mapMin.X, mapMin.Y + cL), acc, Px(2f));
+        dl.AddLine(new Vector2(mapMax.X, mapMin.Y), new Vector2(mapMax.X - cL, mapMin.Y), acc, Px(2f));
+        dl.AddLine(new Vector2(mapMax.X, mapMin.Y), new Vector2(mapMax.X, mapMin.Y + cL), acc, Px(2f));
+        dl.AddLine(new Vector2(mapMin.X, mapMax.Y), new Vector2(mapMin.X + cL, mapMax.Y), acc, Px(2f));
+        dl.AddLine(new Vector2(mapMin.X, mapMax.Y), new Vector2(mapMin.X, mapMax.Y - cL), acc, Px(2f));
+        dl.AddLine(mapMax, new Vector2(mapMax.X - cL, mapMax.Y), acc, Px(2f));
+        dl.AddLine(mapMax, new Vector2(mapMax.X, mapMax.Y - cL), acc, Px(2f));
     }
 
-    private static float MarkerRadius(float mapSz) => Math.Clamp(mapSz * 0.035f, 9f, 18f);
+    private static float MarkerRadius(float mapSz) => Math.Clamp(mapSz * 0.035f, Px(9f), Px(18f));
 
     private bool DrawMarkerBase(ImDrawListPtr dl, Vector2 pos, Service svc, float mapSz)
     {
         var r = MarkerRadius(mapSz);
 
         var hovered = ImGui.IsMouseHoveringRect(
-            new Vector2(pos.X - r - 5, pos.Y - r - 5),
-            new Vector2(pos.X + r + 5, pos.Y + r + 5));
+            new Vector2(pos.X - r - Px(5), pos.Y - r - Px(5)),
+            new Vector2(pos.X + r + Px(5), pos.Y + r + Px(5)));
 
         if (svc.Type == "entrance")
         {
             var ep = (MathF.Sin((float)ImGui.GetTime() * 2f) + 1f) / 2f;
-            dl.AddCircle(pos, r + 6 + ep * 6,
+            dl.AddCircle(pos, r + Px(6) + ep * Px(6),
                 ImGui.ColorConvertFloat4ToU32(new Vector4(0.2f, 1f, 0.5f, 0.15f + 0.2f * ep)), 24, 2f);
         }
 
-        dl.AddCircleFilled(pos, r + 5,
+        dl.AddCircleFilled(pos, r + Px(5),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Glow, hovered ? 0.35f : 0.15f)), 24);
 
         dl.AddCircleFilled(pos, r,
@@ -2187,7 +2231,7 @@ public partial class VenueMapWindow : Window, IDisposable
             for (var ring = 0; ring < 2; ring++)
             {
                 var p = ((auraTime * 0.6f + ring * 0.5f) % 1.0f);
-                var auraR = r + 4 + p * 14;
+                var auraR = r + Px(4) + p * Px(14);
                 var auraA = (1f - p) * 0.3f;
                 dl.AddCircle(pos, auraR,
                     ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Glow, auraA)), 24, 1.5f);
@@ -2203,10 +2247,10 @@ public partial class VenueMapWindow : Window, IDisposable
         var labelText = svc.Label.ToUpperInvariant();
         var lSz = ImGui.CalcTextSize(labelText);
         var lx = pos.X - lSz.X / 2f;
-        var ly = pos.Y - r - 16f;
+        var ly = pos.Y - r - Px(16f);
         dl.AddRectFilled(
-            new Vector2(lx - 3, ly - 1),
-            new Vector2(lx + lSz.X + 3, ly + lSz.Y + 1),
+            new Vector2(lx - Px(3), ly - Px(1)),
+            new Vector2(lx + lSz.X + Px(3), ly + lSz.Y + Px(1)),
             ImGui.ColorConvertFloat4ToU32(UIConstants.WithAlpha(UIConstants.Background, 0.85f)));
         dl.AddText(new Vector2(lx, ly),
             ImGui.ColorConvertFloat4ToU32(UIConstants.TextPrimary), labelText);
@@ -2252,25 +2296,25 @@ public partial class VenueMapWindow : Window, IDisposable
         var dl = ImGui.GetWindowDrawList();
         var start = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
-        var height = ImGui.GetFrameHeight() + 6f;
+        var height = ImGui.GetFrameHeight() + Px(6f);
         var max = start + new Vector2(width, height);
-        dl.AddRectFilled(start, max, U32(UIConstants.WithAlpha(UIConstants.Accent, 0.1f)), 3f);
-        dl.AddRectFilled(start, new Vector2(start.X + 3f, max.Y), U32(UIConstants.Accent), 3f, ImDrawFlags.RoundCornersLeft);
+        dl.AddRectFilled(start, max, U32(UIConstants.WithAlpha(UIConstants.Accent, 0.1f)), Px(3f));
+        dl.AddRectFilled(start, new Vector2(start.X + Px(3f), max.Y), U32(UIConstants.Accent), Px(3f), ImDrawFlags.RoundCornersLeft);
 
         var glyph = FontAwesomeIcon.Route.ToIconString();
         Vector2 glyphSize;
-        using (ImRaii.PushFont(UiBuilder.IconFont))
+        using (ImRaii.PushFont(UiScale.IconFont))
             glyphSize = ImGui.CalcTextSize(glyph);
-        dl.AddText(UiBuilder.IconFont, UiBuilder.IconFont.FontSize, new Vector2(start.X + 12f, start.Y + (height - glyphSize.Y) / 2f), U32(UIConstants.Accent), glyph);
+        dl.AddText(UiScale.IconFont, UiScale.SizeOf(UiScale.IconFont), new Vector2(start.X + Px(12f), start.Y + (height - glyphSize.Y) / 2f), U32(UIConstants.Accent), glyph);
 
         var lineH = ImGui.GetTextLineHeight();
         var stopLabel = Lang.GuideStop.ToUpperInvariant();
-        var stopW = ImGui.CalcTextSize(stopLabel).X + 32f;
-        var stopH = height - 8f;
-        var stopPos = new Vector2(max.X - stopW - 4f, start.Y + (height - stopH) / 2f);
+        var stopW = ImGui.CalcTextSize(stopLabel).X + Px(32f);
+        var stopH = height - Px(8f);
+        var stopPos = new Vector2(max.X - stopW - Px(4f), start.Y + (height - stopH) / 2f);
 
-        var textX = start.X + 20f + glyphSize.X;
-        var hint = UIConstants.FitText(guide.Hint, MathF.Max(40f, stopPos.X - 10f - textX));
+        var textX = start.X + Px(20f) + glyphSize.X;
+        var hint = UIConstants.FitText(guide.Hint, MathF.Max(Px(40f), stopPos.X - Px(10f) - textX));
         dl.AddText(new Vector2(textX, start.Y + (height - lineH) / 2f), U32(UIConstants.TextPrimary), hint);
 
         ImGui.SetCursorScreenPos(stopPos);
@@ -2280,8 +2324,8 @@ public partial class VenueMapWindow : Window, IDisposable
                 guide.Stop(notify: true);
         }
 
-        ImGui.SetCursorScreenPos(new Vector2(start.X, max.Y + 4f));
-        ImGui.Dummy(new Vector2(width, 1f));
+        ImGui.SetCursorScreenPos(new Vector2(start.X, max.Y + Px(4f)));
+        ImGui.Dummy(new Vector2(width, Px(1f)));
     }
 
     private void DrawFilterChips(IEnumerable<Service> services)
@@ -2293,7 +2337,7 @@ public partial class VenueMapWindow : Window, IDisposable
         var lineW = ImGui.GetContentRegionAvail().X;
         dl.AddLine(lineP, new Vector2(lineP.X + lineW, lineP.Y),
             ImGui.ColorConvertFloat4ToU32(UIConstants.Line), 1f);
-        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 4);
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + Px(4));
 
         var allTypes = services
             .Select(s => s.Type)
@@ -2303,8 +2347,8 @@ public partial class VenueMapWindow : Window, IDisposable
         var filters = plugin.Configuration.ServiceFilters;
         bool changed;
         using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, UIConstants.ChipRounding)
-                     .Push(ImGuiStyleVar.FrameBorderSize, 1f)
-                     .Push(ImGuiStyleVar.ItemSpacing, new Vector2(4, 4)))
+                     .Push(ImGuiStyleVar.FrameBorderSize, Px(1f))
+                     .Push(ImGuiStyleVar.ItemSpacing, Px(4, 4)))
             changed = DrawServiceChips(allTypes, filters);
 
         ImGui.NewLine();
@@ -2315,7 +2359,7 @@ public partial class VenueMapWindow : Window, IDisposable
     private static bool DrawServiceChips(List<string> allTypes, Dictionary<string, bool> filters)
     {
         var changed = false;
-        var iconFont = Dalamud.Interface.UiBuilder.IconFont;
+        var iconFont = UiScale.IconFont;
 
         foreach (var type in allTypes)
         {
@@ -2323,7 +2367,7 @@ public partial class VenueMapWindow : Window, IDisposable
             var label = ChipLabel(type);
             var icon  = ServiceIcons.GetIcon(type).ToIconString();
 
-            var chipW = ImGui.CalcTextSize(label).X + 28f;
+            var chipW = ImGui.CalcTextSize(label).X + Px(28f);
             using (ImRaii.PushColor(ImGuiCol.Button,
                              on ? UIConstants.WithAlpha(UIConstants.Accent, 0.22f)
                                 : UIConstants.WithAlpha(UIConstants.CardBackground, 0.85f))
@@ -2334,7 +2378,7 @@ public partial class VenueMapWindow : Window, IDisposable
                          .Push(ImGuiCol.Border,
                              on ? UIConstants.WithAlpha(UIConstants.Accent, 0.75f) : UIConstants.GlowDim))
             {
-                if (ImGui.Button($"##{type}_chip", new Vector2(chipW, 26)))
+                if (ImGui.Button($"##{type}_chip", new Vector2(chipW, Px(26))))
                 {
                     filters[type] = !on;
                     changed = true;
@@ -2345,17 +2389,17 @@ public partial class VenueMapWindow : Window, IDisposable
             var bMax = ImGui.GetItemRectMax();
             var bDl  = ImGui.GetWindowDrawList();
             var icC  = ImGui.ColorConvertFloat4ToU32(on ? UIConstants.Glow : UIConstants.TextSecondary);
-            bDl.AddText(iconFont, 11f,
-                new Vector2(bMin.X + 5, bMin.Y + (bMax.Y - bMin.Y - 11f) / 2f), icC, icon);
+            bDl.AddText(iconFont, Px(11f),
+                new Vector2(bMin.X + Px(5), bMin.Y + (bMax.Y - bMin.Y - Px(11f)) / 2f), icC, icon);
 
             var txC = ImGui.ColorConvertFloat4ToU32(on ? UIConstants.TextPrimary : UIConstants.TextSecondary);
             var txSz = ImGui.CalcTextSize(label);
             bDl.AddText(
-                new Vector2(bMin.X + 19, bMin.Y + (bMax.Y - bMin.Y - txSz.Y) / 2f),
+                new Vector2(bMin.X + Px(19), bMin.Y + (bMax.Y - bMin.Y - txSz.Y) / 2f),
                 txC, label);
 
-            ImGui.SameLine(0, 4);
-            if (ImGui.GetCursorPosX() + 80f > ImGui.GetContentRegionMax().X)
+            ImGui.SameLine(0, Px(4));
+            if (ImGui.GetCursorPosX() + Px(80f) > ImGui.GetContentRegionMax().X)
                 ImGui.NewLine();
         }
 

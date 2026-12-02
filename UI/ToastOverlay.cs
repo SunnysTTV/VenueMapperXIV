@@ -7,6 +7,7 @@ using Dalamud.Interface;
 using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Interface.Utility.Raii;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
@@ -14,13 +15,13 @@ public static class ToastOverlay
 {
     private const float FadeInTime = 0.18f;
     private const float FadeOutTime = 0.35f;
-    private const float Gap = 8f;
-    private const float MinWidth = 240f;
-    private const float MaxWidth = 340f;
-    private const float Margin = 16f;
-    private const float TopOffset = 60f;
-    private const float Cut = 8f;
-    private const float IconSize = 28f;
+    private static float Gap => Px(8f);
+    private static float MinWidth => Px(240f);
+    private static float MaxWidth => Px(340f);
+    private static float Margin => Px(16f);
+    private static float TopOffset => Px(60f);
+    private static float Cut => Px(8f);
+    private static float IconSize => Px(28f);
     private static readonly Vector2 Pad = new(12f, 9f);
 
     private const float BannerFadeIn = 0.35f;
@@ -38,7 +39,7 @@ public static class ToastOverlay
         var dl = ImGui.GetForegroundDrawList();
         var banner = toasts.ActiveBanner;
         if (banner != null)
-            DrawBanner(dl, banner, bannerFont);
+            DrawBanner(toasts, dl, banner, bannerFont);
 
         var active = toasts.Active;
         if (active.Count == 0) { pinnedEntry = null; return; }
@@ -90,7 +91,14 @@ public static class ToastOverlay
                     : new Vector2(isRight ? edgeX + slideX - size.X : edgeX + slideX, cursorY - size.Y);
             var boxMax = boxMin + size;
 
-            var hovered = mousePos.X >= boxMin.X && mousePos.X <= boxMax.X && mousePos.Y >= boxMin.Y && mousePos.Y <= boxMax.Y;
+            var hovered = !entry.Dismissed && mousePos.X >= boxMin.X && mousePos.X <= boxMax.X && mousePos.Y >= boxMin.Y && mousePos.Y <= boxMax.Y;
+            var clickable = entry.OnClick != null && !entry.Dismissed;
+            if (hovered && clickable && alpha > 0.3f && ClickArea(entry, boxMin, boxMax))
+            {
+                toasts.Dismiss(entry, FadeOutTime);
+                entry.OnClick!();
+                hovered = false;
+            }
             if (hovered)
             {
                 entry.StartedAt += TimeSpan.FromSeconds(deltaTime);
@@ -103,7 +111,7 @@ public static class ToastOverlay
             }
 
             var remaining = duration > 0f ? Math.Clamp(1f - elapsed / duration, 0f, 1f) : 0f;
-            RenderCard(dl, entry, layout, boxMin, boxMax, alpha, remaining, elapsed);
+            RenderCard(dl, entry, layout, boxMin, boxMax, alpha, remaining, elapsed, clickable && hovered);
             cursorY += isTop ? size.Y + Gap : -(size.Y + Gap);
         }
 
@@ -127,25 +135,50 @@ public static class ToastOverlay
 
     private static CardLayout MeasureCard(ToastManager.ToastEntry entry)
     {
-        var textW = MaxWidth - Pad.X * 2f - IconSize - 10f;
+        var textW = MaxWidth - Pad.X * 2f - IconSize - Px(10f);
         var title = UIConstants.WrapText(entry.Text, textW);
         var detail = entry.Detail != null ? UIConstants.WrapText(entry.Detail, textW) : new List<string>();
         var lineH = ImGui.GetTextLineHeight();
         var widest = title.Concat(detail).Select(l => ImGui.CalcTextSize(l).X).DefaultIfEmpty(0f).Max();
-        var width = MathF.Max(MinWidth, Pad.X * 2f + IconSize + 10f + widest);
-        var textH = title.Count * lineH + (detail.Count > 0 ? 2f + detail.Count * lineH : 0f);
-        var height = Pad.Y * 2f + MathF.Max(IconSize, textH) + 3f;
+        var width = MathF.Max(MinWidth, Pad.X * 2f + IconSize + Px(10f) + widest + (entry.OnClick != null ? ChevronSpace : 0f));
+        var textH = title.Count * lineH + (detail.Count > 0 ? Px(2f) + detail.Count * lineH : 0f);
+        var height = Pad.Y * 2f + MathF.Max(IconSize, textH) + Px(3f);
         return new CardLayout(new Vector2(width, height), title, detail);
     }
 
+    private static float ChevronSpace => Px(16f);
+
+    private static bool ClickArea(ToastManager.ToastEntry entry, Vector2 min, Vector2 max)
+    {
+        var size = max - min;
+        ImGui.SetNextWindowPos(min);
+        ImGui.SetNextWindowSize(size);
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero)
+            .Push(ImGuiStyleVar.WindowBorderSize, 0f)
+            .Push(ImGuiStyleVar.WindowMinSize, Vector2.One);
+        const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings
+            | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoDocking
+            | ImGuiWindowFlags.NoScrollWithMouse;
+        var clicked = false;
+        if (ImGui.Begin($"##vmToastHit{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(entry)}", flags))
+        {
+            ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
+            clicked = ImGui.InvisibleButton("##hit", size);
+            if (ImGui.IsItemHovered())
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        }
+        ImGui.End();
+        return clicked;
+    }
+
     private static void RenderCard(ImDrawListPtr dl, ToastManager.ToastEntry entry, CardLayout layout, Vector2 min, Vector2 max,
-        float alpha, float remaining, float elapsed)
+        float alpha, float remaining, float elapsed, bool clickHovered)
     {
         var color = EntryColor(entry);
         var color2 = entry.Color2 is { } c2 && UIConstants.OverrideMode == ColorOverrideMode.None ? UIConstants.Readable(c2) : color;
         var icon = KindStyle(entry.Kind).Icon;
 
-        UIConstants.Chamfer(dl, min + new Vector2(0f, 3f), max + new Vector2(0f, 3f), Cut);
+        UIConstants.Chamfer(dl, min + Px(0f, 3f), max + Px(0f, 3f), Cut);
         dl.PathFillConvex(U32(new Vector4(0f, 0f, 0f, 0.3f * alpha)));
         UIConstants.Chamfer(dl, min, max, Cut);
         dl.PathFillConvex(U32(UIConstants.WithAlpha(UIConstants.Background, 0.94f * alpha)));
@@ -163,16 +196,23 @@ public static class ToastOverlay
             dl.PopClipRect();
         }
 
-        dl.AddRectFilledMultiColor(new Vector2(min.X, min.Y + Cut), new Vector2(min.X + 3f, max.Y),
+        dl.AddRectFilledMultiColor(new Vector2(min.X, min.Y + Cut), new Vector2(min.X + Px(3f), max.Y),
             U32(UIConstants.WithAlpha(color, alpha)), U32(UIConstants.WithAlpha(color, alpha)),
             U32(UIConstants.WithAlpha(color2, alpha)), U32(UIConstants.WithAlpha(color2, alpha)));
 
         UIConstants.Chamfer(dl, min + new Vector2(0.5f), max - new Vector2(0.5f), Cut);
-        dl.PathStroke(U32(UIConstants.WithAlpha(UIConstants.TextPrimary, 0.14f * alpha)), ImDrawFlags.Closed, 1f);
+        dl.PathStroke(U32(clickHovered ? UIConstants.WithAlpha(color, 0.8f * alpha) : UIConstants.WithAlpha(UIConstants.TextPrimary, 0.14f * alpha)),
+            ImDrawFlags.Closed, clickHovered ? Px(1.5f) : 1f);
+        if (entry.OnClick != null)
+        {
+            var chevronCenter = new Vector2(max.X - Pad.X - ChevronSpace / 2f + Px(4f), (min.Y + max.Y) / 2f);
+            UIConstants.DrawIconCentered(dl, UiScale.SizeOf(UiScale.IconFont) * 0.6f, chevronCenter, FontAwesomeIcon.ChevronRight,
+                U32(UIConstants.WithAlpha(clickHovered ? color : UIConstants.TextMuted, alpha)));
+        }
         var accent = U32(UIConstants.WithAlpha(color, alpha));
         var clear = U32(UIConstants.WithAlpha(color, 0f));
-        dl.AddLine(new Vector2(min.X + 0.5f, min.Y + Cut), new Vector2(min.X + Cut, min.Y + 0.5f), accent, 1.2f);
-        dl.AddRectFilledMultiColor(new Vector2(min.X + Cut, min.Y), new Vector2(min.X + Cut + 90f, min.Y + 1f), accent, clear, clear, accent);
+        dl.AddLine(new Vector2(min.X + 0.5f, min.Y + Cut), new Vector2(min.X + Cut, min.Y + 0.5f), accent, Px(1.2f));
+        dl.AddRectFilledMultiColor(new Vector2(min.X + Cut, min.Y), new Vector2(min.X + Cut + Px(90f), min.Y + Px(1f)), accent, clear, clear, accent);
 
         var pop = 1f;
         if (elapsed < FadeInTime)
@@ -184,13 +224,13 @@ public static class ToastOverlay
         if (entry.Kind is ToastKind.Warning or ToastKind.Egg)
             pop *= 1f + (MathF.Sin((float)ImGui.GetTime() * 4f) + 1f) * 0.04f;
 
-        var iconCenter = new Vector2(min.X + Pad.X + 4f + IconSize / 2f, min.Y + Pad.Y + IconSize / 2f);
+        var iconCenter = new Vector2(min.X + Pad.X + Px(4f) + IconSize / 2f, min.Y + Pad.Y + IconSize / 2f);
         dl.AddCircleFilled(iconCenter, IconSize / 2f * pop, U32(UIConstants.WithAlpha(color, 0.18f * alpha)), 24);
-        UIConstants.DrawIconCentered(dl, UiBuilder.IconFont.FontSize * 0.85f * pop, iconCenter, icon, U32(UIConstants.WithAlpha(color, alpha)));
+        UIConstants.DrawIconCentered(dl, UiScale.SizeOf(UiScale.IconFont) * 0.85f * pop, iconCenter, icon, U32(UIConstants.WithAlpha(color, alpha)));
 
         var lineH = ImGui.GetTextLineHeight();
-        var textX = min.X + Pad.X + 4f + IconSize + 10f;
-        var textH = layout.Title.Count * lineH + (layout.Detail.Count > 0 ? 2f + layout.Detail.Count * lineH : 0f);
+        var textX = min.X + Pad.X + Px(4f) + IconSize + Px(10f);
+        var textH = layout.Title.Count * lineH + (layout.Detail.Count > 0 ? Px(2f) + layout.Detail.Count * lineH : 0f);
         var y = min.Y + Pad.Y + MathF.Max(0f, (IconSize - textH) / 2f);
         foreach (var line in layout.Title)
         {
@@ -207,14 +247,14 @@ public static class ToastOverlay
             }
         }
 
-        var barStart = min.X + 3f;
+        var barStart = min.X + Px(3f);
         var barEnd = max.X - Cut;
         var barX = barStart + (barEnd - barStart) * remaining;
         if (barX > barStart)
-            dl.AddRectFilled(new Vector2(barStart, max.Y - 2.5f), new Vector2(barX, max.Y - 0.5f), U32(UIConstants.WithAlpha(color, 0.75f * alpha)));
+            dl.AddRectFilled(new Vector2(barStart, max.Y - Px(2.5f)), new Vector2(barX, max.Y - 0.5f), U32(UIConstants.WithAlpha(color, 0.75f * alpha)));
     }
 
-    private static void DrawBanner(ImDrawListPtr dl, ToastManager.ToastEntry entry, IFontHandle? font)
+    private static void DrawBanner(ToastManager toasts, ImDrawListPtr dl, ToastManager.ToastEntry entry, IFontHandle? font)
     {
         var elapsed = (float)(DateTime.Now - entry.StartedAt).TotalSeconds;
         var duration = (float)entry.Duration;
@@ -237,17 +277,31 @@ public static class ToastOverlay
         using (font?.Push())
         {
             titleFont = ImGui.GetFont();
-            titleFontSize = ImGui.GetFontSize();
-            titleSize = ImGui.CalcTextSize(entry.Text);
+            titleFontSize = ImGui.GetFontSize() * UiScale.User;
+            titleSize = ImGui.CalcTextSize(entry.Text) * UiScale.User;
         }
         var detailSize = entry.Detail != null ? ImGui.CalcTextSize(entry.Detail) : Vector2.Zero;
         var contentW = MathF.Max(titleSize.X, detailSize.X);
-        var bandW = MathF.Min(contentW + 220f, vp.WorkSize.X - 40f);
-        var padY = 10f;
-        var bandH = padY * 2f + titleSize.Y + (entry.Detail != null ? 4f + detailSize.Y : 0f);
+        var bandW = MathF.Min(contentW + Px(220f), vp.WorkSize.X - Px(40f));
+        var padY = Px(10f);
+        var bandH = padY * 2f + titleSize.Y + (entry.Detail != null ? Px(4f) + detailSize.Y : 0f);
         var bandMin = new Vector2(centerX - bandW / 2f, top);
         var bandMax = bandMin + new Vector2(bandW, bandH);
         var mid = centerX;
+
+        var hitMin = new Vector2(centerX - contentW / 2f - Px(60f), bandMin.Y);
+        var hitMax = new Vector2(centerX + contentW / 2f + Px(60f), bandMax.Y);
+        var mouse = ImGui.GetMousePos();
+        var bannerHovered = entry.OnClick != null && !entry.Dismissed && alpha > 0.3f
+            && mouse.X >= hitMin.X && mouse.X <= hitMax.X && mouse.Y >= hitMin.Y && mouse.Y <= hitMax.Y;
+        if (bannerHovered && ClickArea(entry, hitMin, hitMax))
+        {
+            toasts.Dismiss(entry, BannerFadeOut);
+            entry.OnClick!();
+            bannerHovered = false;
+        }
+        if (bannerHovered)
+            entry.StartedAt += TimeSpan.FromSeconds(ImGui.GetIO().DeltaTime);
 
         var dark = U32(UIConstants.WithAlpha(UIConstants.Background, 0.86f * alpha));
         var clear = U32(UIConstants.WithAlpha(UIConstants.Background, 0f));
@@ -260,26 +314,26 @@ public static class ToastOverlay
         {
             var solid = U32(UIConstants.WithAlpha(gold, 0.9f * alpha));
             var fade = U32(UIConstants.WithAlpha(gold, 0f));
-            dl.AddRectFilledMultiColor(new Vector2(bandMin.X + lineInset, y), new Vector2(mid, y + 1f), fade, solid, solid, fade);
-            dl.AddRectFilledMultiColor(new Vector2(mid, y), new Vector2(bandMax.X - lineInset, y + 1f), solid, fade, fade, solid);
+            dl.AddRectFilledMultiColor(new Vector2(bandMin.X + lineInset, y), new Vector2(mid, y + Px(1f)), fade, solid, solid, fade);
+            dl.AddRectFilledMultiColor(new Vector2(mid, y), new Vector2(bandMax.X - lineInset, y + Px(1f)), solid, fade, fade, solid);
         }
 
         var titlePos = new Vector2(centerX - titleSize.X / 2f, bandMin.Y + padY);
-        dl.AddText(titleFont, titleFontSize, titlePos + new Vector2(0f, 1.5f), U32(new Vector4(0f, 0f, 0f, 0.85f * alpha)), entry.Text);
-        dl.AddText(titleFont, titleFontSize, titlePos, U32(UIConstants.WithAlpha(UIConstants.TextPrimary, alpha)), entry.Text);
+        dl.AddText(titleFont, titleFontSize, titlePos + Px(0f, 1.5f), U32(new Vector4(0f, 0f, 0f, 0.85f * alpha)), entry.Text);
+        dl.AddText(titleFont, titleFontSize, titlePos, U32(UIConstants.WithAlpha(bannerHovered ? UIConstants.Lighten(color, 0.25f) : UIConstants.TextPrimary, alpha)), entry.Text);
 
         var gemY = titlePos.Y + titleSize.Y / 2f;
         var gemRadius = MathF.Max(8f, titleSize.Y * 0.32f);
-        var gemOffset = gemRadius + 14f;
+        var gemOffset = gemRadius + Px(14f);
         foreach (var (center, gemColor) in new[] { (new Vector2(titlePos.X - gemOffset, gemY), color), (new Vector2(titlePos.X + titleSize.X + gemOffset, gemY), color2) })
         {
-            UIConstants.DrawGem(dl, center, gemRadius + 4f, UIConstants.WithAlpha(gemColor, 0.22f * alpha));
+            UIConstants.DrawGem(dl, center, gemRadius + Px(4f), UIConstants.WithAlpha(gemColor, 0.22f * alpha));
             UIConstants.DrawGem(dl, center, gemRadius, UIConstants.WithAlpha(gemColor, alpha));
             UIConstants.DrawGem(dl, center - new Vector2(0f, gemRadius * 0.35f), gemRadius * 0.35f, UIConstants.WithAlpha(UIConstants.TextPrimary, 0.45f * alpha));
         }
 
         if (entry.Detail != null)
-            dl.AddText(new Vector2(centerX - detailSize.X / 2f, titlePos.Y + titleSize.Y + 4f),
+            dl.AddText(new Vector2(centerX - detailSize.X / 2f, titlePos.Y + titleSize.Y + Px(4f)),
                 U32(UIConstants.WithAlpha(UIConstants.TextSecondary, alpha)), entry.Detail);
     }
 
@@ -287,7 +341,7 @@ public static class ToastOverlay
     {
         var label = $"+{count} more";
         var textSz = ImGui.CalcTextSize(label);
-        var pad = new Vector2(10, 5);
+        var pad = Px(10, 5);
         var boxSz = textSz + pad * 2;
         var boxMin = isTop
             ? new Vector2(isRight ? edgeX - boxSz.X : edgeX, cursorY)

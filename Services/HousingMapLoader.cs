@@ -61,7 +61,7 @@ public class HousingMapLoader : IDisposable
             return null;
         }
 
-        log.Information($"[MapLoader] Found map file: {path}");
+        log.Debug($"[MapLoader] Found map file: {path}");
         try
         {
             var loaded = textureProvider.GetFromGame(path);
@@ -113,7 +113,7 @@ public class HousingMapLoader : IDisposable
 
             var path = MapIdToPath(rawId);
 
-            log.Information($"[MapLoader] MapId {mapId} -> '{rawId}' -> {path}");
+            log.Debug($"[MapLoader] MapId {mapId} -> '{rawId}' -> {path}");
             var info = new MapInfo(path, map.Value.OffsetX, map.Value.OffsetY, map.Value.SizeFactor);
             infoCache[cacheKey] = info;
             return info;
@@ -153,14 +153,14 @@ public class HousingMapLoader : IDisposable
             var map   = row.Value.Map.Value;
             var rawId = map.Id.ToString();
 
-            log.Information($"[MapLoader] Territory {territoryId}: Map.RowId={map.RowId}, Map.Id='{rawId}', " +
+            log.Debug($"[MapLoader] Territory {territoryId}: Map.RowId={map.RowId}, Map.Id='{rawId}', " +
                             $"SizeFactor={map.SizeFactor}, OffsetX={map.OffsetX}, OffsetY={map.OffsetY}, " +
                             $"Bg='{row.Value.Bg}'");
 
             if (string.IsNullOrWhiteSpace(rawId))
             {
                 var bg = row.Value.Bg.ToString();
-                log.Information($"[MapLoader] Empty Map.Id - trying Bg-based lookup. Bg='{bg}'");
+                log.Debug($"[MapLoader] Empty Map.Id - trying Bg-based lookup. Bg='{bg}'");
 
                 if (!string.IsNullOrEmpty(bg))
                 {
@@ -171,7 +171,7 @@ public class HousingMapLoader : IDisposable
                             part.Contains("house", StringComparison.OrdinalIgnoreCase))
                         {
                             var tryPath = $"ui/map/{part}/{part}_00_m.tex";
-                            log.Information($"[MapLoader] Trying Bg-derived path: {tryPath}");
+                            log.Debug($"[MapLoader] Trying Bg-derived path: {tryPath}");
                             var bgResult = new MapInfo(tryPath, map.OffsetX, map.OffsetY,
                                 map.SizeFactor > 0 ? map.SizeFactor : (ushort)100);
                             infoCache[territoryId] = bgResult;

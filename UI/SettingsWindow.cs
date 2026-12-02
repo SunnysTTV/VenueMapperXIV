@@ -6,10 +6,11 @@ using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using VenueMapper.Services;
+using static VenueMapper.UI.UiScale;
 
 namespace VenueMapper.UI;
 
-public partial class SettingsWindow : Window, IDisposable
+public partial class SettingsWindow : VmWindow, IDisposable
 {
     private readonly VenueMapperPlugin plugin;
     private bool isPulling;
@@ -31,8 +32,8 @@ public partial class SettingsWindow : Window, IDisposable
         };
     }
 
-    public override void PreDraw() => UIConstants.PushWindowChrome();
-    public override void PostDraw() => UIConstants.PopWindowChrome();
+    protected override void OnPreDraw() => UIConstants.PushWindowChrome();
+    protected override void OnPostDraw() => UIConstants.PopWindowChrome();
 
     public override void Draw()
     {
@@ -70,6 +71,14 @@ public partial class SettingsWindow : Window, IDisposable
         GameMapMode.Overlay => Lang.GameMapOverlay,
         GameMapMode.Both    => Lang.GameMapBoth,
         _                   => Lang.GameMapOff,
+    };
+
+    private static string GameMapTip(GameMapMode mode) => mode switch
+    {
+        GameMapMode.Native  => Lang.GameMapNativeTip,
+        GameMapMode.Overlay => Lang.GameMapOverlayTip,
+        GameMapMode.Both    => Lang.GameMapBothTip,
+        _                   => Lang.GameMapOffTip,
     };
 
     private void SetLanguage(Configuration config, string code)
@@ -124,7 +133,7 @@ public partial class SettingsWindow : Window, IDisposable
         var eggs = plugin.EasterEggManager;
 
         using var scrollbar = UIConstants.ScrollbarStyle();
-        using var child = ImRaii.Child("##eggScroll", new Vector2(-1, -1));
+        using var child = ImRaii.Child("##eggScroll", new Vector2(-1, -1), false, ImGuiWindowFlags.NoScrollbar);
         if (!child) return;
 
         if (plugin.DemoPassport != null)
@@ -134,16 +143,16 @@ public partial class SettingsWindow : Window, IDisposable
         }
 
         var rowH = ImGui.GetFrameHeightWithSpacing();
-        var reserved = 10f + ImGui.GetTextLineHeightWithSpacing() + 6f + EasterEggIds.All.Length * rowH + 4f;
+        var reserved = Px(10f) + ImGui.GetTextLineHeightWithSpacing() + Px(6f) + EasterEggIds.All.Length * rowH + Px(4f);
         PassportView.Draw(plugin, reserved);
-        ImGui.Dummy(new Vector2(1f, 10f));
+        ImGui.Dummy(Px(1f, 10f));
 
         ImGui.TextColored(UIConstants.Heading, Lang.EasterEggs.ToUpperInvariant());
         var lineY = ImGui.GetCursorScreenPos().Y;
         var lineX = ImGui.GetCursorScreenPos().X;
         ImGui.GetWindowDrawList().AddLine(new Vector2(lineX, lineY), new Vector2(lineX + ImGui.GetContentRegionAvail().X, lineY),
             ImGui.ColorConvertFloat4ToU32(UIConstants.Line), 1f);
-        ImGui.Dummy(new Vector2(1f, 4f));
+        ImGui.Dummy(Px(1f, 4f));
 
         foreach (var id in EasterEggIds.All)
         {
@@ -200,7 +209,7 @@ public partial class SettingsWindow : Window, IDisposable
 
         using var wrap = ImRaii.TextWrapPos(0);
         if (ChangelogData.Changelogs.TryGetValue(ChangelogData.PluginVersion, out var sections))
-            UpdateNotesWindow.DrawSections(sections, ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - 8f, "about");
+            UpdateNotesWindow.DrawSections(sections, ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - Px(8f), "about");
     }
 
     private void DrawAboutContent()
@@ -209,33 +218,43 @@ public partial class SettingsWindow : Window, IDisposable
         using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, aboutHeaderAlpha))
         {
             ImGui.TextColored(UIConstants.Heading, "VenueMapper");
-            ImGui.SameLine(0, 6);
-            ImGui.TextColored(UIConstants.Glow, ChangelogData.PluginVersion);
+            ImGui.SameLine(0, Px(6));
+            ImGui.TextColored(ChangelogData.IsTestingBuild ? UIConstants.Warning : UIConstants.Glow, ChangelogData.PluginVersion);
+            if (ChangelogData.IsTestingBuild)
+            {
+                ImGui.SameLine(0, Px(6));
+                var pillPos = ImGui.GetCursorScreenPos();
+                var pillEnd = UpdateNotesWindow.DrawSolidPill(ImGui.GetWindowDrawList(), pillPos,
+                    Lang.TestingTitle.ToUpperInvariant(), Dalamud.Interface.FontAwesomeIcon.Flask, UIConstants.Warning);
+                ImGui.Dummy(new Vector2(pillEnd - pillPos.X, ImGui.GetTextLineHeight()));
+            }
             ImGui.TextWrapped(Lang.PluginDesc);
             ImGui.TextColored(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.5f), "by SunnysOfficial");
+            if (ChangelogData.IsTestingBuild)
+                UpdateNotesWindow.DrawTestingNote(ImGui.GetWindowDrawList(), ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X);
         }
         SectionDivider();
 
-        var btnW = (ImGui.GetContentRegionAvail().X - 4) / 2f;
+        var btnW = (ImGui.GetContentRegionAvail().X - Px(4)) / 2f;
 
         ImGui.TextColored(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.4f), Lang.GotIdeas);
         ImGui.Spacing();
 
         LinkBtn(Lang.Website, SiteLinks.Home,
             UIConstants.Glow, btnW, SiteLinks.Host);
-        ImGui.SameLine(0, 4);
+        ImGui.SameLine(0, Px(4));
         LinkBtn(Lang.OwnerGuide, SiteLinks.Owners,
             UIConstants.Heading, btnW, Lang.OwnerGuideTip);
         LinkBtn("Support Discord", "https://discord.com/invite/agKWEzK5nR",
             new Vector4(0.34f, 0.40f, 0.93f, 1f), btnW, "Join Discord");
-        ImGui.SameLine(0, 4);
+        ImGui.SameLine(0, Px(4));
         LinkBtn("GitHub", "https://github.com/SunnysTTV/VenueMapperXIV",
             new Vector4(0.6f, 0.6f, 0.6f, 1f), btnW, "Source code");
         LinkBtn("Support on Ko-Fi", "https://ko-fi.com/sunnysofficial",
             new Vector4(1f, 0.4f, 0.4f, 1f), btnW, "Support development");
-        ImGui.SameLine(0, 4);
-        LinkBtn("Send Feedback", "https://docs.google.com/forms/d/1WQeblPTkupR3gvQnaDw0dJjy0OduWGX64nDI9b-tIQw/viewform",
-            UIConstants.Success, btnW, "Open feedback form");
+        ImGui.SameLine(0, Px(4));
+        LinkBtn("Send Feedback", SiteLinks.Feedback(ChangelogData.PluginVersion, plugin.Configuration.Language),
+            UIConstants.Success, btnW, SiteLinks.Host + SiteLinks.FeedbackPath);
 
         SectionDivider();
 
@@ -261,17 +280,18 @@ public partial class SettingsWindow : Window, IDisposable
         if (UIConstants.AccentButton(Lang.UpdateVenue, UIConstants.Glow, -1, !canUpdate, tooltip: Lang.UpdateVenueTip))
         {
             var config = plugin.ConfigManager.Config;
-            var venue = config != null ? plugin.PositionTracker.GetVenueAtCurrentPlotIncludingGarden(config) : null;
+            var venue = config != null ? plugin.PositionTracker.GetRealVenueHere(config) : null;
             if (venue != null)
                 plugin.OwnerVerifyWindow.BeginVerify(venue);
         }
 
         SectionDivider();
 
-        ImGui.TextColored(UIConstants.Heading, $"{ChangelogData.PluginVersion} - {Lang.CurRelease}");
+        ImGui.TextColored(ChangelogData.IsTestingBuild ? UIConstants.Warning : UIConstants.Heading,
+            $"{ChangelogData.PluginVersion} - {(ChangelogData.IsTestingBuild ? Lang.TestingTitle : Lang.CurRelease)}");
         if (ChangelogData.Versions.Length > 0)
         {
-            ImGui.SameLine(0, 6);
+            ImGui.SameLine(0, Px(6));
             ImGui.TextColored(UIConstants.WithAlpha(UIConstants.TextSecondary, 0.5f), ChangelogData.Versions[0].Date);
         }
         ImGui.Spacing();
@@ -279,7 +299,7 @@ public partial class SettingsWindow : Window, IDisposable
 
     private static void LinkBtn(string label, string url, Vector4 col, float w, string tooltip)
     {
-        if (UIConstants.AccentButton($"{label}##{url}", col, w, height: 26, tooltip: tooltip))
+        if (UIConstants.AccentButton($"{label}##{url}", col, w, height: Px(26), tooltip: tooltip))
             UIConstants.OpenUrl(url);
     }
 

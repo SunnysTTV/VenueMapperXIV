@@ -14,6 +14,9 @@ public class Venue
     [JsonProperty("name")]
     public string Name { get; set; } = string.Empty;
 
+    [JsonProperty("aliases")]
+    public List<string> Aliases { get; set; } = [];
+
     [JsonProperty("address")]
     public string Address { get; set; } = string.Empty;
 

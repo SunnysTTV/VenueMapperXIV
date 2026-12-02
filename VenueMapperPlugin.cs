@@ -53,7 +53,9 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
     public Dalamud.Interface.ManagedFontAtlas.IFontHandle MarkerIconFont { get; }
     public Dalamud.Interface.ManagedFontAtlas.IFontHandle BannerFont { get; }
     public PartakeApiService PartakeApi { get; }
+    public Dalamud.Interface.ImGuiFileDialog.FileDialogManager FileDialog { get; } = new();
     public XivVenuesService XivVenues { get; }
+    public SeasonService Seasons { get; }
     public VenueLogoService VenueLogos { get; }
     public EasterEggManager EasterEggManager { get; }
     public PassportManager Passport { get; }
@@ -95,6 +97,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
     public VenueDetailWindow VenueDetailWindow { get; }
     public VenueQuickPopupWindow VenueQuickPopupWindow { get; }
     public NotificationHistoryWindow NotificationHistoryWindow { get; }
+    public TestingNoticeWindow TestingNoticeWindow { get; }
     public UpdateNotesWindow UpdateNotesWindow { get; }
     public FestivalSubmitWindow FestivalSubmitWindow { get; }
     public Dalamud.Interface.Windowing.WindowSystem WindowSystem { get; } = new("VenueMapper");
@@ -131,10 +134,12 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         ConfigManager = new ConfigManager(Log, PluginInterface.ConfigDirectory.FullName);
         GitHubPuller = new GitHubConfigPuller(Log, ConfigManager);
         HousingData = new HousingData(DataManager, Log);
+        HousingData.Prewarm();
         PositionTracker = new PlayerPositionTracker(ClientState, ObjectTable, PlayerState, HousingData, Log);
         MapLoader   = new HousingMapLoader(DataManager, TextureProvider, Log);
         Lifestream  = new LifestreamService(PluginInterface, Log);
         Lifestream.HouseEnterFailed += OnHouseEnterFailed;
+        UI.UiScale.Init(PluginInterface.UiBuilder, Configuration.InterfaceScale, Log);
         MarkerTextFont = PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
             e.OnPreBuild(tk => tk.AddDalamudDefaultFont(MarkerTextureCache.FontPx, MarkerTextureCache.GlyphRanges)));
         MarkerIconFont = PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
@@ -146,12 +151,13 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
 
         XivVenues.RequestSchedule();
         VenueLogos   = new VenueLogoService(TextureProvider, Log);
+        Seasons = new SeasonService(Log, Path.Combine(Path.GetDirectoryName(PluginInterface.AssemblyLocation.FullName) ?? string.Empty, "Resources", "seasons.json"));
         EasterEggManager = new EasterEggManager(Configuration, Log);
         Passport = new PassportManager(Configuration);
         ChatLinks = new ChatVenueLinks(this, ChatGui, DataManager, Log);
         Guide = new IndoorGuide(this);
         Placards = new PlacardNames(this, NamePlateGui, Framework, DataManager, Log);
-        PartyFinderAds = new PartyFinderAds(this, PartyFinderGui, Log);
+        PartyFinderAds = new PartyFinderAds(this, PartyFinderGui, ChatGui, Log);
 #if DEBUG
         Shots = new ScreenshotAssistant(this);
 #endif
@@ -212,6 +218,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         VenueDetailWindow = new VenueDetailWindow(this);
         VenueQuickPopupWindow = new VenueQuickPopupWindow(this);
         NotificationHistoryWindow = new NotificationHistoryWindow(this);
+        TestingNoticeWindow = new TestingNoticeWindow(this);
         UpdateNotesWindow = new UpdateNotesWindow(this);
         FestivalSubmitWindow = new FestivalSubmitWindow(this);
 
@@ -225,6 +232,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         WindowSystem.AddWindow(VenueDetailWindow);
         WindowSystem.AddWindow(VenueQuickPopupWindow);
         WindowSystem.AddWindow(NotificationHistoryWindow);
+        WindowSystem.AddWindow(TestingNoticeWindow);
         WindowSystem.AddWindow(UpdateNotesWindow);
         WindowSystem.AddWindow(FestivalSubmitWindow);
 
@@ -238,6 +246,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi += OnOpenConfigUi;
 
         Framework.Update += OnFrameworkUpdate;
+        Services.WarmUp.Start(Log, warmUpCts.Token);
 
         if (Configuration.AutoPullOnStartup)
         {
@@ -260,6 +269,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
     private bool quickPopupSettingInitialized;
     private bool setupShownThisSession;
     private bool whatsNewShownThisSession;
+    private bool testingNoticeShownThisSession;
     private DateTime lastAutoCheck = DateTime.Now;
     private DateTime lastEventReminderCheck = DateTime.MinValue;
     private readonly Dictionary<string, DateTime> remindedEventIds = new();
@@ -279,7 +289,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
 
     private void UpdateVenuePresence(VenueConfig? config)
     {
-        var atVenue = config != null ? PositionTracker.GetVenueAtCurrentPlotIncludingGarden(config) : null;
+        var atVenue = config != null ? PositionTracker.GetRealVenueHere(config) : null;
         var now = DateTime.Now;
         if (atVenue != venueCandidate)
         {
@@ -340,10 +350,20 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         if (result.NewStamp && Passport.Book(PlayerState.ContentId) is { } book)
             Toasts.Show(Lang.PassportStampNew(UIConstants.DisplayName(venue.Name)), ToastKind.Egg, 5.0,
                 detail: Lang.PassportProgress(PassportManager.Visited(book, config.Venues), PassportManager.Total(config.Venues)),
-                color: venue.Colors?.PrimaryVec, color2: venue.Colors?.SecondaryVec);
+                color: venue.Colors?.PrimaryVec, color2: venue.Colors?.SecondaryVec, onClick: OpenPassport);
         foreach (var badge in result.Earned)
             Toasts.Announce(Lang.PassportBadgeEarned(PassportView.BadgeName(badge)), PassportView.BadgeDescription(badge),
-                ToastKind.Egg, UIConstants.GoldAccent, UIConstants.Accent, 5.0);
+                ToastKind.Egg, UIConstants.GoldAccent, UIConstants.Accent, 5.0, OpenPassport);
+    }
+
+    private void OpenPassport() => VenueMapWindow.OpenOnTab("egg");
+
+    private void OpenVenueMap() => VenueMapWindow.OpenOnTab("map");
+
+    private void OpenFestivalInList(Festival festival)
+    {
+        VenueMapWindow.ExpandFestival(festival.FestivalId);
+        VenueMapWindow.OpenOnTab("fes");
     }
 
     private void OnVenueLeft(VenueConfig? config)
@@ -355,7 +375,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
 
     private void UpdateFestivalPresence(VenueConfig? config)
     {
-        var here = config != null ? PositionTracker.GetFestivalHere(config) : null;
+        var here = config != null ? PositionTracker.GetRealFestivalHere(config) : null;
         var now = DateTime.Now;
         if (here != festivalCandidate)
         {
@@ -374,9 +394,9 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         var nextDay = presentFestival.NextDay(DateTime.UtcNow);
         Toasts.Announce(presentFestival.IsLive(DateTime.UtcNow) || nextDay == null
             ? Lang.ToastWelcomeToFestival(festivalName)
-            : Lang.ToastFestivalStartsLater(festivalName, UIConstants.FormatServerTime(nextDay.Start)),
+            : Lang.ToastFestivalStartsLater(festivalName, TimeFormat.Time(nextDay.Start)),
             string.IsNullOrWhiteSpace(presentFestival.Organizer) ? null : presentFestival.Organizer,
-            ToastKind.Info, presentFestival.Colors?.PrimaryVec, presentFestival.Colors?.SecondaryVec, 4.5);
+            ToastKind.Info, presentFestival.Colors?.PrimaryVec, presentFestival.Colors?.SecondaryVec, 4.5, OpenVenueMap);
     }
 
     public bool ShowFestivalOnMap(Festival festival)
@@ -479,10 +499,10 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
     }
 
     private void OnEasterEggUnlocked(string id)
-        => Toasts.Show(Lang.EggUnlockedToast(EasterEggUI.GetName(id)), ToastKind.Egg, 3.5);
+        => Toasts.Show(Lang.EggUnlockedToast(EasterEggUI.GetName(id)), ToastKind.Egg, 3.5, onClick: OpenPassport);
 
     private void OnAllEasterEggsUnlocked()
-        => Toasts.Show(Lang.ToastAllEggsFound, ToastKind.Egg, 5.0);
+        => Toasts.Show(Lang.ToastAllEggsFound, ToastKind.Egg, 5.0, onClick: OpenPassport);
 
     private static bool IsInCombatOrDuty()
         => Condition[ConditionFlag.InCombat]
@@ -516,7 +536,9 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
                 if (minutesUntil > 0 && minutesUntil <= Configuration.EventReminderMinutes)
                 {
                     remindedEventIds[evt.EventId] = evt.StartTime;
-                    Toasts.Show(Lang.ToastEventSoon(UIConstants.DisplayName(evt.Title), UIConstants.DisplayName(v.Name), (int)Math.Ceiling(minutesUntil)), ToastKind.Info, 5.0);
+                    var eventVenue = v;
+                    Toasts.Show(Lang.ToastEventSoon(UIConstants.DisplayName(evt.Title), UIConstants.DisplayName(v.Name), (int)Math.Ceiling(minutesUntil)), ToastKind.Info, 5.0,
+                        onClick: () => VenueDetailWindow.Open(eventVenue));
                 }
             }
         }
@@ -531,7 +553,9 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
             if (minutesUntil > 0 && minutesUntil <= Configuration.EventReminderMinutes)
             {
                 remindedEventIds[key] = day.Start;
-                Toasts.Show(Lang.ToastFestivalSoon(UIConstants.DisplayName(festival.Name), (int)Math.Ceiling(minutesUntil)), ToastKind.Info, 5.0);
+                var soonFestival = festival;
+                Toasts.Show(Lang.ToastFestivalSoon(UIConstants.DisplayName(festival.Name), (int)Math.Ceiling(minutesUntil)), ToastKind.Info, 5.0,
+                    onClick: () => OpenFestivalInList(soonFestival));
             }
         }
     }
@@ -626,8 +650,8 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
             {
                 var (_, until, _) = GetVenueTimes(v);
                 Toasts.Announce(Lang.ToastFavoriteOpened(UIConstants.DisplayName(v.Name)),
-                    until is { } end ? Lang.SignOpenUntil(UIConstants.FormatServerTime(end)) : null,
-                    ToastKind.Success, v.Colors?.PrimaryVec, v.Colors?.SecondaryVec, 5.0);
+                    until is { } end ? Lang.SignOpenUntil(TimeFormat.Time(end)) : null,
+                    ToastKind.Success, v.Colors?.PrimaryVec, v.Colors?.SecondaryVec, 5.0, () => VenueDetailWindow.Open(v));
             }
 
             favoriteOpenState[v.VenueId] = open;
@@ -639,7 +663,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         var status = GetVenueStatus(venue);
         Toasts.Announce(Lang.ToastWelcomeToVenue(UIConstants.DisplayName(venue.Name)),
             status.Open && status.Text.Length > 0 ? status.Text : null,
-            ToastKind.Info, venue.Colors?.PrimaryVec, venue.Colors?.SecondaryVec, 4.0);
+            ToastKind.Info, venue.Colors?.PrimaryVec, venue.Colors?.SecondaryVec, 4.0, OpenVenueMap);
 
         var xivId = UI.VenueMapWindow.ExtractXivVenuesId(venue.Links?.FfxivVenues);
         if (xivId == null) return;
@@ -649,7 +673,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         if (sched != null)
         {
             if (!sched.IsOpenNow)
-                Toasts.Show(Lang.ToastVenueClosed(venue.Name), ToastKind.Info, 3.5);
+                Toasts.Show(Lang.ToastVenueClosed(venue.Name), ToastKind.Info, 3.5, onClick: () => VenueDetailWindow.Open(venue));
         }
         else
         {
@@ -668,7 +692,10 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         {
             var sched = XivVenues.GetSchedule(pendingClosedCheckXivId);
             if (sched != null && !sched.IsOpenNow && pendingClosedCheckVenueName != null)
-                Toasts.Show(Lang.ToastVenueClosed(pendingClosedCheckVenueName), ToastKind.Info, 3.5);
+            {
+                var closedVenue = presentVenue;
+                Toasts.Show(Lang.ToastVenueClosed(pendingClosedCheckVenueName), ToastKind.Info, 3.5, onClick: () => VenueDetailWindow.Open(closedVenue));
+            }
         }
 
         pendingClosedCheckXivId = null;
@@ -680,6 +707,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
 
     private void OnFrameworkUpdate(IFramework framework)
     {
+        Services.FrameTimer.UpdateBegin();
         try
         {
             if (!ClientState.IsLoggedIn)
@@ -688,14 +716,15 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
             if (pendingWelcomeToast)
             {
                 pendingWelcomeToast = false;
-                Toasts.Show(Lang.ToastWelcomeFirstLoad(pendingWelcomeVenueCount), ToastKind.Success, 4.0);
+                Toasts.Show(Lang.ToastWelcomeFirstLoad(pendingWelcomeVenueCount), ToastKind.Success, 4.0, onClick: () => VenueMapWindow.OpenOnTab("dir"));
             }
             else if (pendingUpdateToast)
             {
                 pendingUpdateToast = false;
-                Toasts.Show(Lang.ToastUpdated(ChangelogData.PluginVersion), ToastKind.Info, 4.0);
+                Toasts.Show(Lang.ToastUpdated(ChangelogData.PluginVersion), ToastKind.Info, 6.0, onClick: () => UpdateNotesWindow.Open());
             }
             CheckPendingClosedToast();
+            Services.FrameTimer.UpdateMark("toasts");
 
             if (!Configuration.HasSeenSetup && !setupShownThisSession)
             {
@@ -703,6 +732,12 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
                 SetupWindow.Forced = Configuration.PendingForcedSetup;
                 SetupWindow.RefreshFromConfig();
                 SetupWindow.IsOpen = true;
+            }
+
+            if (!testingNoticeShownThisSession && ChangelogData.IsTestingBuild && VenueMapWindow.IsOpen && !SetupWindow.IsOpen)
+            {
+                testingNoticeShownThisSession = true;
+                TestingNoticeWindow.IsOpen = true;
             }
 
             if (Configuration.PendingWhatsNew && !whatsNewShownThisSession)
@@ -729,16 +764,22 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
                 CheckFavoriteOpenings();
             }
 
+            Services.FrameTimer.UpdateMark("checks");
             PositionTracker.Update(ConfigManager.Config);
+            Services.FrameTimer.UpdateMark("position");
 
             var config = ConfigManager.Config;
             UpdateVenuePresence(config);
+            Services.FrameTimer.UpdateMark("presence");
             UpdatePassport(config);
+            Services.FrameTimer.UpdateMark("passport");
             Guide.Tick(config);
+            Services.FrameTimer.UpdateMark("guide");
 #if DEBUG
             Shots.Tick();
 #endif
             UpdateFestivalPresence(config);
+            Services.FrameTimer.UpdateMark("festival");
             var currentVenue = presentVenue;
             var isInVenue = currentVenue != null;
 
@@ -767,6 +808,10 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
                 Log.Error(ex, "[VenueMapper] Framework update error");
                 lastFrameworkError = DateTime.Now;
             }
+        }
+        finally
+        {
+            Services.FrameTimer.UpdateEnd("rest", Log);
         }
     }
 
@@ -940,16 +985,24 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
 
     private void DrawUI()
     {
-        UIConstants.OverrideMode = EasterEggManager.IsHackerModeActive ? ColorOverrideMode.Hacker
-            : EasterEggManager.IsRgbOverloadActive ? ColorOverrideMode.Rgb
-            : ColorOverrideMode.None;
-        if (UIConstants.OverrideMode == ColorOverrideMode.Rgb)
-            UIConstants.RgbHue = (float)(ImGui.GetTime() / 3.0) % 1f;
-        UIConstants.IsHackerBooting = EasterEggManager.IsHackerModeBooting;
+        Services.FrameTimer.Begin();
+        try
+        {
+            DrawFrame();
+        }
+        finally
+        {
+            Services.FrameTimer.End("markers", Log);
+        }
+    }
 
+    private void DrawScaledUi()
+    {
         using (UIConstants.PushTheme())
         {
             WindowSystem.Draw();
+            FileDialog.Draw();
+            Services.FrameTimer.Mark("windows");
 
             Toasts.MaxVisible = Configuration.MaxVisibleToasts;
             Toasts.DurationMultiplier = Configuration.ToastDurationMultiplier;
@@ -961,6 +1014,30 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
                 HouseRules.Draw(Configuration.ToastPosition);
                 UI.ToastOverlay.Draw(Toasts, Configuration.ToastPosition, Configuration.NotificationsEnabled, BannerFont, HouseRules.ReservedHeight);
             }
+            Services.FrameTimer.Mark("notifications");
+        }
+    }
+
+    private void DrawFrame()
+    {
+        UIConstants.OverrideMode = EasterEggManager.IsHackerModeActive ? ColorOverrideMode.Hacker
+            : EasterEggManager.IsRgbOverloadActive ? ColorOverrideMode.Rgb
+            : ColorOverrideMode.None;
+        if (UIConstants.OverrideMode == ColorOverrideMode.Rgb)
+            UIConstants.RgbHue = (float)(ImGui.GetTime() / 3.0) % 1f;
+        UIConstants.IsHackerBooting = EasterEggManager.IsHackerModeBooting;
+
+        UI.TimeFormat.Apply(Configuration);
+        UI.SeasonDeco.Apply(Seasons.Resolve(Configuration.SeasonDeco, Configuration.SeasonTheme, DateTime.Now), Configuration.SeasonAnimated);
+        UI.UiScale.Set(Configuration.InterfaceScale);
+        UI.UiScale.Begin();
+        try
+        {
+            DrawScaledUi();
+        }
+        finally
+        {
+            UI.UiScale.End();
         }
 
         if (!ClientState.IsLoggedIn)
@@ -970,6 +1047,8 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         }
 
         GameMapMarkers.DrawOverlay();
+        Services.FrameTimer.Mark("game map");
+        Services.FrameTimer.DebugNote($"ward {PositionTracker.CurrentWard + 1}, inside {PositionTracker.IsInsideHouse}");
 
         var config = ConfigManager.Config;
         var route = Guide.Current;
@@ -1006,6 +1085,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         var tracker = PositionTracker;
         var viewer = new System.Numerics.Vector3(tracker.PlayerX, tracker.PlayerY, tracker.PlayerZ);
         markerItems.Clear();
+        var detailStart = Services.FrameTimer.Now;
         if (tracker.IsInsideHouse)
         {
             var venue = tracker.GetVenueAtCurrentPlotIncludingGarden(config);
@@ -1037,7 +1117,10 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
                 markerItems.Add(new Services.MarkerItem(service, color));
         }
 
+        Services.FrameTimer.Detail("lookup", detailStart);
+        detailStart = Services.FrameTimer.Now;
         var signs = Configuration.VenueSigns != VenueSignsMode.Off ? GetVenueSigns(config) : null;
+        Services.FrameTimer.Detail("signs build", detailStart);
         PictomancyMarkers.Draw(markerItems, Configuration.ServiceFilters, access, viewer, playerPos, signs, route);
     }
 
@@ -1074,8 +1157,8 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
             if (mode == VenueSignsMode.Open && !open) continue;
             var (_, until, next) = GetVenueTimes(venue);
             string? line2 = open
-                ? until is { } end ? Lang.SignOpenUntil(UIConstants.FormatServerTime(end)) : Lang.StatOpenNow
-                : next is { } start && start - now < TimeSpan.FromHours(24) ? Lang.SignOpensAt(UIConstants.FormatServerTime(start)) : null;
+                ? until is { } end ? Lang.SignOpenUntil(TimeFormat.Time(end)) : Lang.StatOpenNow
+                : next is { } start && start - now < TimeSpan.FromHours(24) ? Lang.SignOpensAt(TimeFormat.Time(start)) : null;
             var accent = venue.Colors?.PrimaryVec ?? UIConstants.TextPrimary;
             var secondary = venue.Colors?.SecondaryVec ?? accent;
             venueSigns.Add(new Services.VenueSign(venue.VenueId, position, venue.Name, line2, open, favorite, accent, secondary));
@@ -1105,8 +1188,11 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         => !ScreenshotMode && Configuration.HideMarkersInOwnVenue
            && venue.OwnerIdHashes.Contains(OwnerIdHelper.ComputeHash(PlayerState.ContentId));
 
+    private readonly System.Threading.CancellationTokenSource warmUpCts = new();
+
     public void Dispose()
     {
+        warmUpCts.Cancel();
         Framework.Update -= OnFrameworkUpdate;
         PluginInterface.UiBuilder.Draw -= DrawUI;
         PluginInterface.UiBuilder.OpenMainUi -= OnOpenMainUi;
@@ -1138,6 +1224,7 @@ public sealed class VenueMapperPlugin : IDalamudPlugin
         PartyFinderAds.Dispose();
         ChatLinks.Dispose();
         BannerFont.Dispose();
+        UI.UiScale.Dispose();
         PictomancyMarkers.Dispose();
         MarkerTextFont.Dispose();
         MarkerIconFont.Dispose();

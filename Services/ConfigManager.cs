@@ -136,7 +136,7 @@ public class ConfigManager
             if (local.Count > 0)
             {
                 merged = Merge(remoteFestivals, local);
-                if (logMerge) log.Information("VenueMapper: merged local festivals from festivals_local.json");
+                if (logMerge) log.Debug("VenueMapper: merged local festivals from festivals_local.json");
             }
         }
         catch (Exception ex)
@@ -241,21 +241,33 @@ public class ConfigManager
     {
         cfg.Venues.RemoveAll(v => v == null || string.IsNullOrEmpty(v.VenueId));
         foreach (var venue in cfg.Venues)
-        {
-            venue.Floors.RemoveAll(f => f == null);
-            foreach (var floor in venue.Floors)
-                floor.Services.RemoveAll(s => s == null);
-            venue.OwnerIdHashes.RemoveAll(string.IsNullOrEmpty);
-            venue.Rules ??= new List<VenueRule>();
-            venue.RulesDe ??= new List<VenueRule>();
-            venue.Rules.RemoveAll(r => r == null || string.IsNullOrWhiteSpace(r.Text));
-            venue.RulesDe.RemoveAll(r => r == null || string.IsNullOrWhiteSpace(r.Text));
-
-            if (!venue.Floors.Any(f => string.Equals(f.Name, "ground", StringComparison.OrdinalIgnoreCase)))
-                venue.Floors.Insert(0, new Floor { Name = "ground", YMin = -3.5f, YMax = 6.5f });
-        }
+            NormalizeVenue(venue);
 
         NormalizeFestivals(cfg.Festivals);
+    }
+
+    public static void NormalizeVenue(Venue venue)
+    {
+        venue.Floors ??= new List<Floor>();
+        venue.Floors.RemoveAll(f => f == null);
+        foreach (var floor in venue.Floors)
+            floor.Services.RemoveAll(s => s == null);
+        venue.OwnerIdHashes ??= new List<string>();
+        venue.OwnerIdHashes.RemoveAll(string.IsNullOrEmpty);
+        venue.Rules ??= new List<VenueRule>();
+        venue.RulesDe ??= new List<VenueRule>();
+        venue.Rules.RemoveAll(r => r == null || string.IsNullOrWhiteSpace(r.Text));
+        venue.RulesDe.RemoveAll(r => r == null || string.IsNullOrWhiteSpace(r.Text));
+
+        if (!venue.Floors.Any(f => string.Equals(f.Name, "ground", StringComparison.OrdinalIgnoreCase)))
+            venue.Floors.Insert(0, new Floor { Name = "ground", YMin = -3.5f, YMax = 6.5f });
+    }
+
+    public static Festival? NormalizedFestival(Festival festival)
+    {
+        var list = new List<Festival> { festival };
+        NormalizeFestivals(list);
+        return list.Count > 0 ? list[0] : null;
     }
 
     private static void NormalizeFestivals(List<Festival> festivals)

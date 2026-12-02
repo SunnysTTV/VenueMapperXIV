@@ -134,6 +134,8 @@
   <data name="ShowQuickPopupOnEnterTip" xml:space="preserve"><value>Zeigt beim Betreten einer Venue ein kleines Popup mit Status, Schnellzugriff auf 3D-Marker- und Barrierefreiheits-Einstellungen sowie Teleport-Werkzeugen</value></data>
   <data name="QuickSettings" xml:space="preserve"><value>Schnelleinstellungen</value></data>
   <data name="AccessibilitySettings" xml:space="preserve"><value>Barrierefreiheit</value></data>
+  <data name="InterfaceScaleLabel" xml:space="preserve"><value>UI-Größe</value></data>
+  <data name="InterfaceScaleTip" xml:space="preserve"><value>Skaliert alle VenueMapper-Fenster und Benachrichtigungen. Kommt zur globalen Dalamud-Skalierung dazu.</value></data>
   <data name="MarkerSizeLabel" xml:space="preserve"><value>Marker-Größe</value></data>
   <data name="MarkerSizeNormal" xml:space="preserve"><value>Normal</value></data>
   <data name="MarkerSizeLarge" xml:space="preserve"><value>Groß</value></data>
@@ -445,9 +447,12 @@
   <data name="SignOpensAt" xml:space="preserve"><value>öffnet {0}</value></data>
   <data name="GameMapNames" xml:space="preserve"><value>Venue-Namen auf der Spielkarte</value></data>
   <data name="GameMapOff" xml:space="preserve"><value>Aus</value></data>
-  <data name="GameMapNative" xml:space="preserve"><value>Spiel-Marker (Test)</value></data>
-  <data name="GameMapOverlay" xml:space="preserve"><value>Über die Karte gezeichnet (Test)</value></data>
-  <data name="GameMapTip" xml:space="preserve"><value>Spiel-Marker nutzen die Kartensymbole des Spiels auf Karte und Minikarte, können im Wohngebiet aber Marker anderer Plugins entfernen. Über die Karte gezeichnet zeigt Symbol und Namen auf der großen Karte, ohne die Marker des Spiels anzufassen. Beides zeigt die Symbole auf der Minikarte und Symbol und Namen über der großen Karte.</value></data>
+  <data name="GameMapNative" xml:space="preserve"><value>Spiel-Marker</value></data>
+  <data name="GameMapOverlay" xml:space="preserve"><value>Über die Karte gezeichnet</value></data>
+  <data name="GameMapOffTip" xml:space="preserve"><value>Nichts auf der Karte.</value></data>
+  <data name="GameMapNativeTip" xml:space="preserve"><value>Spiel-Symbole mit Namen, auch auf der Minikarte.</value></data>
+  <data name="GameMapOverlayTip" xml:space="preserve"><value>Von VenueMapper gezeichnet, nur große Karte.</value></data>
+  <data name="GameMapBothTip" xml:space="preserve"><value>Symbole auf der Minikarte, Namen auf der großen Karte.</value></data>
   <data name="TagNew" xml:space="preserve"><value>Neu</value></data>
   <data name="TagBetter" xml:space="preserve"><value>Besser</value></data>
   <data name="TagChanged" xml:space="preserve"><value>Geändert</value></data>
@@ -467,11 +472,40 @@
   <data name="SetAccessibilitySub" xml:space="preserve"><value>Marker-Größe, Puls und Farben</value></data>
   <data name="SetData" xml:space="preserve"><value>Daten &amp; Sync</value></data>
   <data name="SetDataSub" xml:space="preserve"><value>Download der Venue-Liste und Cache</value></data>
+  <data name="TestingTitle" xml:space="preserve"><value>Testversion</value></data>
+  <data name="TestingHeading" xml:space="preserve"><value>Du nutzt eine Testversion</value></data>
+  <data name="TestingBody" xml:space="preserve"><value>Diese Version hat neue Funktionen, die noch nicht fertig getestet sind. Manches kann kaputtgehen oder falsch aussehen. Wenn du einen Fehler findest, melde ihn bitte mit einem Screenshot.</value></data>
+  <data name="TestingBack" xml:space="preserve"><value>Um zur normalen Version zurückzugehen, schalte im Dalamud-Plugin-Installer die Testversionen für VenueMapper aus.</value></data>
+  <data name="TestingReport" xml:space="preserve"><value>Fehler melden</value></data>
+  <data name="TestingGotIt" xml:space="preserve"><value>Verstanden</value></data>
+  <data name="TestingTag" xml:space="preserve"><value>TESTING</value></data>
+  <data name="TestingTab" xml:space="preserve"><value>Testing</value></data>
+  <data name="TestingInfoTitle" xml:space="preserve"><value>Testversionen</value></data>
+  <data name="TestingInfoText" xml:space="preserve"><value>Testversionen bekommen neue Funktionen und Fixes vor allen anderen. Sie sind noch nicht fertig getestet, manches kann kaputtgehen oder sich noch ändern.</value></data>
+  <data name="TestingInfoHowTitle" xml:space="preserve"><value>So bekommst du sie:</value></data>
+  <data name="TestingInfoStep1" xml:space="preserve"><value>1. In den Dalamud-Einstellungen unter Experimental "Get plugin testing builds" einschalten.</value></data>
+  <data name="TestingInfoStep2" xml:space="preserve"><value>2. Im Plugin-Installer unter "Installed Plugins" VenueMapper rechtsklicken und "Receive plugin testing versions" auswählen.</value></data>
+  <data name="TestingInfoMerged" xml:space="preserve"><value>Alles aus einer Testversion kommt mit der nächsten normalen Version für alle.</value></data>
+  <data name="ShowTestingTab" xml:space="preserve"><value>Im Testing-Tab ansehen</value></data>
+  <data name="IncludedIn" xml:space="preserve"><value>in {0}</value></data>
+  <data name="IncludedInNote" xml:space="preserve"><value>Enthalten in der normalen Version {0}.</value></data>
+  <data name="IncludesTesting" xml:space="preserve"><value>Diese Version enthält alle Änderungen der Testversionen {0} bis {1}.</value></data>
+  <data name="IncludesTestingOne" xml:space="preserve"><value>Diese Version enthält alle Änderungen der Testversion {0}.</value></data>
+  <data name="TestingCardNote" xml:space="preserve"><value>Noch nicht fertig getestet, kann sich noch ändern.</value></data>
+  <data name="LivePreview" xml:space="preserve"><value>Live-Vorschau</value></data>
+  <data name="LivePreviewTip" xml:space="preserve"><value>Zeigt deine Änderungen sofort auf der Karte und als 3D-Marker, nur auf deinem PC. Es wird nichts gespeichert oder gesendet. Wenn du dieses Fenster schließt, endet die Vorschau.</value></data>
+  <data name="LivePreviewHere" xml:space="preserve"><value>hier gerade sichtbar</value></data>
+  <data name="LivePreviewGoHouse" xml:space="preserve"><value>geh zu deinem Haus, um sie zu sehen</value></data>
+  <data name="LivePreviewGoArea" xml:space="preserve"><value>geh zum Festival-Ort, um sie zu sehen</value></data>
+  <data name="LivePreviewNeedsPlot" xml:space="preserve"><value>braucht Server, Ward und Plot</value></data>
+  <data name="LivePreviewNeedsPlace" xml:space="preserve"><value>braucht einen Namen und einen Ort</value></data>
+  <data name="SetDisplay" xml:space="preserve"><value>Darstellung</value></data>
+  <data name="SetDisplaySub" xml:space="preserve"><value>Größe der VenueMapper-Oberfläche</value></data>
   <data name="Reset" xml:space="preserve"><value>Zurücksetzen</value></data>
   <data name="HiddenVenues" xml:space="preserve"><value>Ausgeblendete Venues</value></data>
   <data name="NoHiddenVenues" xml:space="preserve"><value>Du hast keine Venues ausgeblendet</value></data>
   <data name="Markers3DDesc" xml:space="preserve"><value>Abzeichen für Bars, Bühnen, DJ-Pulte und mehr in Venues</value></data>
-  <data name="GameMapDesc" xml:space="preserve"><value>Testoption: Venues auf der Spielkarte zeigen</value></data>
+  <data name="GameMapDesc" xml:space="preserve"><value>Venues auf der Spielkarte zeigen</value></data>
   <data name="NotificationsDesc" xml:space="preserve"><value>Kleine Meldungen zu Teleports, Venues und Events</value></data>
   <data name="Test" xml:space="preserve"><value>Testen</value></data>
   <data name="TestNotificationDesc" xml:space="preserve"><value>Zeigt je eine Benachrichtigung jeder Art</value></data>
@@ -483,7 +517,7 @@
   <data name="ResetCacheDesc" xml:space="preserve"><value>Löscht die gespeicherte Liste und nutzt wieder die Liste, die mit dem Plugin kam</value></data>
   <data name="NotifyBanners" xml:space="preserve"><value>Große Ankündigungen</value></data>
   <data name="NotifyBannersDesc" xml:space="preserve"><value>Ankunft bei einer Venue oder einem Festival und öffnende Favoriten erscheinen als Banner in der Bildschirmmitte</value></data>
-  <data name="GameMapBoth" xml:space="preserve"><value>Beides (Test)</value></data>
+  <data name="GameMapBoth" xml:space="preserve"><value>Beides</value></data>
   <data name="FestivalFlagSet" xml:space="preserve"><value>Kartenmarkierung beim Festival gesetzt</value></data>
   <data name="Share" xml:space="preserve"><value>Teilen</value></data>
   <data name="ShareChat" xml:space="preserve"><value>Für den Chat kopieren</value></data>
@@ -513,6 +547,7 @@
   <data name="PassportLastVisit" xml:space="preserve"><value>Letzter Besuch: {0}</value></data>
   <data name="PassportVisits" xml:space="preserve"><value>{0} Besuche</value></data>
   <data name="PassportOneVisit" xml:space="preserve"><value>1 Besuch</value></data>
+  <data name="PassportNewVenue" xml:space="preserve"><value>Neu in der Liste</value></data>
   <data name="PassportNotVisited" xml:space="preserve"><value>Noch nicht besucht</value></data>
   <data name="PassportRemoved" xml:space="preserve"><value>Nicht mehr in der Venue-Liste</value></data>
   <data name="PassportClickDetails" xml:space="preserve"><value>Klicken für Details</value></data>
@@ -600,9 +635,12 @@
   <data name="PassportBadgeLocked" xml:space="preserve"><value>Noch nicht</value></data>
   <data name="HouseRulesTitle" xml:space="preserve"><value>{0} · Hausregeln</value></data>
   <data name="HouseRulesSub" xml:space="preserve"><value>Bitte beachte diese Regeln</value></data>
+  <data name="HouseRulesUpdated" xml:space="preserve"><value>Seit deinem letzten Besuch geändert</value></data>
+  <data name="RuleTagNew" xml:space="preserve"><value>NEU</value></data>
+  <data name="RuleTagChanged" xml:space="preserve"><value>GEÄNDERT</value></data>
+  <data name="RuleTagRemoved" xml:space="preserve"><value>ENTFERNT</value></data>
   <data name="HouseRulesGotIt" xml:space="preserve"><value>Verstanden</value></data>
   <data name="HouseRulesMute" xml:space="preserve"><value>Für diese Venue nicht mehr zeigen</value></data>
-  <data name="HouseRulesPill" xml:space="preserve"><value>Regeln</value></data>
   <data name="HouseRulesShow" xml:space="preserve"><value>Hausregeln anzeigen</value></data>
   <data name="HouseRulesSetting" xml:space="preserve"><value>Hausregeln beim Betreten</value></data>
   <data name="HouseRulesSettingTip" xml:space="preserve"><value>Zeigt die Hausregeln einer Venue, wenn du sie betrittst. Im Karten-Tab sind sie immer zu finden.</value></data>
@@ -635,4 +673,64 @@
   <data name="FestivalOrganizerHint" xml:space="preserve"><value>Nutzername oder Haupt-Venue</value></data>
   <data name="CreditsArtwork" xml:space="preserve"><value>Artwork</value></data>
   <data name="CreditsLogo" xml:space="preserve"><value>Plugin-Logo</value></data>
+  <data name="RelNow" xml:space="preserve"><value>jetzt</value></data>
+  <data name="RelInMinutes" xml:space="preserve"><value>in {0} Min.</value></data>
+  <data name="RelInHours" xml:space="preserve"><value>in {0} Std.</value></data>
+  <data name="RelAgoMinutes" xml:space="preserve"><value>vor {0} Min.</value></data>
+  <data name="RelAgoHours" xml:space="preserve"><value>vor {0} Std.</value></data>
+  <data name="TimeClockLabel" xml:space="preserve"><value>Uhrzeitformat</value></data>
+  <data name="TimeClockTip" xml:space="preserve"><value>Automatisch folgt deiner Windows-Zeiteinstellung.</value></data>
+  <data name="TimeClockAuto" xml:space="preserve"><value>Automatisch</value></data>
+  <data name="TimeZoneLabel" xml:space="preserve"><value>Angezeigte Zeit</value></data>
+  <data name="TimeZoneTip" xml:space="preserve"><value>Serverzeit (ST) nutzen die Venues. Lokalzeit (LT) ist die Uhrzeit auf deinem PC.</value></data>
+  <data name="TimeZoneServer" xml:space="preserve"><value>Server</value></data>
+  <data name="TimeZoneLocal" xml:space="preserve"><value>Lokal</value></data>
+  <data name="TimeZoneBoth" xml:space="preserve"><value>Beide</value></data>
+  <data name="RelativeTimesLabel" xml:space="preserve"><value>Relative Zeiten</value></data>
+  <data name="RelativeTimesTip" xml:space="preserve"><value>Zeigt "in 2 Std." oder "vor 15 Min." neben Events, die bald sind.</value></data>
+  <data name="TransferExport" xml:space="preserve"><value>Einstellungen exportieren</value></data>
+  <data name="TransferExportDesc" xml:space="preserve"><value>Kopiert Favoriten, versteckte Venues und Einstellungen als kurzen Code. Dein Pass bleibt auf diesem PC.</value></data>
+  <data name="TransferCopyCode" xml:space="preserve"><value>Code kopieren</value></data>
+  <data name="TransferSaveFile" xml:space="preserve"><value>Datei speichern</value></data>
+  <data name="TransferImport" xml:space="preserve"><value>Einstellungen importieren</value></data>
+  <data name="TransferImportDesc" xml:space="preserve"><value>Füge einen VM1-Code ein oder öffne eine .vmsettings-Datei. Du wählst, was übernommen wird.</value></data>
+  <data name="TransferPaste" xml:space="preserve"><value>Code einfügen</value></data>
+  <data name="TransferOpenFile" xml:space="preserve"><value>Datei öffnen</value></data>
+  <data name="TransferFavorites" xml:space="preserve"><value>Favoriten ({0})</value></data>
+  <data name="TransferHidden" xml:space="preserve"><value>Versteckte Venues ({0})</value></data>
+  <data name="TransferMuted" xml:space="preserve"><value>Stummgeschaltete Hausregeln ({0})</value></data>
+  <data name="TransferSettings" xml:space="preserve"><value>Einstellungen ({0})</value></data>
+  <data name="TransferListMode" xml:space="preserve"><value>Listen</value></data>
+  <data name="TransferListModeTip" xml:space="preserve"><value>Zusammenführen behält deine Einträge und ergänzt neue. Ersetzen tauscht deine Listen aus.</value></data>
+  <data name="TransferMerge" xml:space="preserve"><value>Zusammenführen</value></data>
+  <data name="TransferReplace" xml:space="preserve"><value>Ersetzen</value></data>
+  <data name="TransferApply" xml:space="preserve"><value>Importieren</value></data>
+  <data name="TransferCancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="TransferReady" xml:space="preserve"><value>Code gelesen. Wähle, was du übernehmen willst.</value></data>
+  <data name="TransferErrEmpty" xml:space="preserve"><value>Die Zwischenablage ist leer.</value></data>
+  <data name="TransferErrNotCode" xml:space="preserve"><value>Das ist kein VenueMapper-Code.</value></data>
+  <data name="TransferErrCorrupt" xml:space="preserve"><value>Der Code ist kaputt oder unvollständig.</value></data>
+  <data name="TransferErrNewer" xml:space="preserve"><value>Dieser Code ist von einem neueren VenueMapper. Bitte zuerst updaten.</value></data>
+  <data name="TransferErrFile" xml:space="preserve"><value>Die Datei konnte nicht gelesen oder gespeichert werden.</value></data>
+  <data name="TransferNothing" xml:space="preserve"><value>Nichts ausgewählt.</value></data>
+  <data name="TransferUndo" xml:space="preserve"><value>Letzten Import rückgängig machen</value></data>
+  <data name="TransferUndoDesc" xml:space="preserve"><value>Stellt alles vom Stand vor dem Import wieder her ({0}).</value></data>
+  <data name="TransferUndoButton" xml:space="preserve"><value>Rückgängig</value></data>
+  <data name="ToastSettingsCopied" xml:space="preserve"><value>Einstellungs-Code kopiert</value></data>
+  <data name="ToastSettingsSaved" xml:space="preserve"><value>Einstellungsdatei gespeichert</value></data>
+  <data name="ToastSettingsImported" xml:space="preserve"><value>Einstellungen importiert</value></data>
+  <data name="ToastSettingsRestored" xml:space="preserve"><value>Einstellungen wiederhergestellt</value></data>
+  <data name="SeasonDecoLabel" xml:space="preserve"><value>Saison-Deko</value></data>
+  <data name="SeasonDecoTip" xml:space="preserve"><value>Ein dezenter Hintergrund in den VenueMapper-Fenstern zu Feiertagen und zum Plugin-Geburtstag.</value></data>
+  <data name="SeasonNow" xml:space="preserve"><value>Gerade: {0}</value></data>
+  <data name="SeasonNone" xml:space="preserve"><value>Gerade kein Theme</value></data>
+  <data name="SeasonAuto" xml:space="preserve"><value>Automatisch</value></data>
+  <data name="SeasonOff" xml:space="preserve"><value>Aus</value></data>
+  <data name="SeasonChoose" xml:space="preserve"><value>Auswählen</value></data>
+  <data name="SeasonTheme" xml:space="preserve"><value>Theme</value></data>
+  <data name="SeasonMotion" xml:space="preserve"><value>Bewegung</value></data>
+  <data name="SeasonAnimated" xml:space="preserve"><value>Animiert</value></data>
+  <data name="SeasonStill" xml:space="preserve"><value>Statisch</value></data>
+  <data name="FestivalPage" xml:space="preserve"><value>Festival-Seite</value></data>
+  <data name="PartakeUnavailable" xml:space="preserve"><value>Partake ist gerade nicht erreichbar.</value></data>
 </root>

@@ -37,12 +37,23 @@ public class Configuration : IPluginConfiguration
     public HouseRulesMode HouseRules { get; set; } = HouseRulesMode.FirstVisit;
     public HashSet<string> RulesSeen { get; set; } = new();
     public HashSet<string> RulesMuted { get; set; } = new();
+    public Dictionary<string, List<Models.VenueRule>> RulesSnapshot { get; set; } = new();
+
+    public UI.ClockMode TimeClock { get; set; } = UI.ClockMode.Auto;
+    public UI.TimeZoneMode TimeZoneDisplay { get; set; } = UI.TimeZoneMode.Server;
+    public bool RelativeTimes { get; set; } = true;
+    public SeasonDecoMode SeasonDeco { get; set; } = SeasonDecoMode.Auto;
+    public string SeasonTheme { get; set; } = "";
+    public bool SeasonAnimated { get; set; } = true;
+    public string? SettingsBackup { get; set; }
+    public DateTime? SettingsBackupAt { get; set; }
 
     public bool ChatLinks { get; set; } = true;
     public bool PartyFinderAds { get; set; } = true;
     public bool PlacardNames { get; set; } = true;
     public ChatLinkChannels ChatLinkChannels { get; set; } = ChatLinkChannels.All;
     public Dictionary<string, PassportBook> Passports { get; set; } = new();
+    public Dictionary<string, DateTime> VenueFirstSeen { get; set; } = new();
 
     public ToastCorner ToastPosition { get; set; } = ToastCorner.TopRight;
     public bool NotificationsEnabled { get; set; } = true;
@@ -91,6 +102,7 @@ public class Configuration : IPluginConfiguration
     public bool AutoOpenOwnVenue { get; set; } = true;
     public bool ShowQuickPopupOnEnter { get; set; } = false;
 
+    public float InterfaceScale { get; set; } = 1.0f;
     public float MarkerSizeScale { get; set; } = 1.0f;
     public bool MarkerColorOverrideEnabled { get; set; } = false;
     public System.Numerics.Vector3 MarkerOverrideColor { get; set; } = new(1f, 0f, 1f);

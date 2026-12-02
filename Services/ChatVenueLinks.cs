@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -29,6 +30,10 @@ public enum ChatLinkChannels
 
 public readonly record struct ChatVenueHit(int Start, int Length, Venue Venue);
 
+public enum ChatNameContext { None, Hint, Place }
+
+public readonly record struct ChatVenueName(string Text, bool CaseSensitive, ChatNameContext Context, bool Loose = false);
+
 public sealed class ChatVenueLinks : IDisposable
 {
     private const ushort LinkColor = 576;
@@ -44,11 +49,25 @@ public sealed class ChatVenueLinks : IDisposable
         ["Empyreum", "Empyrium", "Empy"],
     ];
 
+    private static readonly Regex PlaceWords = new(
+        @"(?<![\p{L}\p{N}])(?:venue|club|lounge|ward|plot|w\s?\d{1,2}|bezirk)(?![\p{L}\p{N}])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     private static readonly Regex ContextWords = new(
         @"(?<![\p{L}\p{N}])(?:venue|club|lounge|bar|party|tonight|open|opens|opening|doors|event|dj|ward|plot|w\s?\d{1,2}|heute|abend|geöffnet|offen|eröffnung|bezirk)(?![\p{L}\p{N}])",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex[] AddressPatterns = BuildAddressPatterns();
+
+    private static readonly Regex UrlLike = new(
+        @"(?:https?://|www\.)\S+|(?<![\p{L}\p{N}@])[\p{L}\p{N}\-]+(?:\.[\p{L}\p{N}\-]+)+/\S*",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private const string LooseSeparator = @"[\s\-_.'\\/&+]*";
+
+    private static readonly Regex NameTag = new(
+        @"\s*[\(\[]?(?:LGBTQIA2S\+|LGBTQIA\+|LGBTQ\+?|LGBT\+?|18\+|21\+|NSFW|SFW)[\)\]]?\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex SiteLink = new(
         $@"(?<![\p{{L}}\p{{N}}])(?:https?://)?{Regex.Escape(UI.SiteLinks.Host)}{Regex.Escape(UI.SiteLinks.VenuePath)}(?<id>[A-Za-z0-9_\-]{{1,64}})",
@@ -89,6 +108,9 @@ public sealed class ChatVenueLinks : IDisposable
         [
             new Regex($"{open}(?<d>{districts}){sep}{ward}{sep}{plot}{close}", options),
             new Regex($@"{open}{ward}{sep}{plot}[\s,]{{0,3}}(?:(?:in|im|at|@)\s+)?(?<d>{districts}){close}", options),
+            new Regex($"{open}(?<d>{districts}){sep}{plot}{sep}{ward}{close}", options),
+            new Regex($@"{open}{plot}{sep}{ward}[\s,]{{0,3}}(?:(?:in|im|at|@)\s+)?(?<d>{districts}){close}", options),
+            new Regex($@"{open}(?<d>{districts})[\s,(]{{1,3}}(?<w>\d{{1,2}})\s?[/\-]\s?(?<p>\d{{1,2}}){close}", options),
         ];
     }
 
@@ -228,27 +250,52 @@ public sealed class ChatVenueLinks : IDisposable
                 found.Add(new ChatVenueHit(m.Index, m.Length, venue));
         }
 
+        var urls = UrlLike.Matches(text).Select(u => (u.Index, End: u.Index + u.Length)).ToList();
+        bool InUrl(int start, int length) => urls.Any(u => start < u.End && start + length > u.Index);
+
         foreach (var pattern in AddressPatterns)
         {
             foreach (Match m in pattern.Matches(text))
             {
+                if (InUrl(m.Index, m.Length)) continue;
                 if (ResolveAddress(m, venues, mentionedWorlds, currentServer) is { } venue && !used.Contains(venue.VenueId))
                     found.Add(new ChatVenueHit(m.Index, m.Length, venue));
             }
         }
 
+        var folded = Fold(text);
+        var currentDc = DatacenterOf(currentServer);
+        var named = new List<(ChatVenueHit Hit, int Rank)>();
         foreach (var venue in venues)
         {
-            if (used.Contains(venue.VenueId)) continue;
+            if (venue.Closed || used.Contains(venue.VenueId)) continue;
             if (mentionedWorlds.Count > 0 && !mentionedWorlds.Contains(venue.Server)) continue;
             foreach (var name in NameVariants(venue))
             {
-                var index = FindWord(text, name, StringComparison.Ordinal);
-                if (index < 0) continue;
-                if (IsWeakName(name) && (!HasContext(fullText, venue) || PrecededByThe(text, index, name))) continue;
-                found.Add(new ChatVenueHit(index, name.Length, venue));
+                if (name.Context == ChatNameContext.Hint && !HasContext(fullText, venue)) continue;
+                if (name.Context == ChatNameContext.Place && !HasPlace(fullText, venue)) continue;
+                Match? hit = null;
+                for (var m = PatternFor(name).Match(folded); m.Success; m = m.NextMatch())
+                {
+                    if (InUrl(m.Index, m.Length)) continue;
+                    if (name.Context != ChatNameContext.None && PrecededByThe(text, m.Index, name.Text)) continue;
+                    hit = m;
+                    break;
+                }
+                if (hit == null) continue;
+                var rank = string.Equals(venue.Server, currentServer, StringComparison.OrdinalIgnoreCase) ? 3
+                    : currentDc != null && string.Equals(venue.Datacenter, currentDc, StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+                named.Add((new ChatVenueHit(hit.Index, hit.Length, venue), rank));
                 break;
             }
+        }
+
+        foreach (var group in named.GroupBy(n => (n.Hit.Start, n.Hit.Length)))
+        {
+            var best = group.Max(n => n.Rank);
+            var winners = group.Where(n => n.Rank == best).ToList();
+            if (winners.Count == 1)
+                found.Add(winners[0].Hit);
         }
 
         var result = new List<ChatVenueHit>();
@@ -264,13 +311,122 @@ public sealed class ChatVenueLinks : IDisposable
         return result;
     }
 
-    private static IEnumerable<string> NameVariants(Venue venue)
+    private static readonly ConcurrentDictionary<string, List<ChatVenueName>> NameCache = new();
+
+    public static List<ChatVenueName> NameVariants(Venue venue) => NameCache.GetOrAdd(venue.Name, _ => BuildNameVariants(venue));
+
+    private static List<ChatVenueName> BuildNameVariants(Venue venue)
     {
-        var name = venue.Name.Trim();
-        if (name.Length >= MinNameLength) yield return name;
-        var clean = Regex.Replace(new string(name.Where(c => !char.IsSurrogate(c) && c != '\u200D' && c != '\uFE0F').ToArray()), @"\s{2,}", " ").Trim();
-        if (clean != name && clean.Length >= MinNameLength) yield return clean;
+        var names = new List<string>();
+        void AddName(string raw)
+        {
+            var name = raw.Trim();
+            var clean = Regex.Replace(new string(name.Where(c => !char.IsSurrogate(c) && c != '\u200D' && c != '\uFE0F').ToArray()), @"\s{2,}", " ").Trim();
+            foreach (var candidate in new[] { name, clean, WithoutTags(name), WithoutTags(clean) })
+            {
+                if (Joined(candidate).Length >= MinNameLength && !names.Contains(candidate, StringComparer.Ordinal))
+                    names.Add(candidate);
+            }
+        }
+        AddName(venue.Name);
+        foreach (var alias in venue.Aliases ?? [])
+            if (!string.IsNullOrWhiteSpace(alias)) AddName(alias);
+
+        var withoutThe = names
+            .Where(n => n.StartsWith("The ", StringComparison.OrdinalIgnoreCase))
+            .Select(n => n[4..].Trim())
+            .Where(n => Joined(n).Length >= MinNameLength && !names.Contains(n, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var result = new List<ChatVenueName>();
+        foreach (var n in names)
+            result.Add(new ChatVenueName(n, true, IsWeakName(n) ? ChatNameContext.Hint : ChatNameContext.None));
+        foreach (var n in names.Where(IsDistinctive))
+        {
+            var joined = Joined(n);
+            if (!result.Any(r => !r.CaseSensitive && string.Equals(r.Text, joined, StringComparison.OrdinalIgnoreCase)))
+                result.Add(new ChatVenueName(joined, false, ChatNameContext.None));
+        }
+        foreach (var n in names.Where(n => n.Contains(' ') && Joined(n).Length >= DistinctivePhraseLength))
+            result.Add(new ChatVenueName(n, false, ChatNameContext.None, Loose: true));
+        foreach (var n in withoutThe)
+            result.Add(new ChatVenueName(n, true, ChatNameContext.Place));
+        foreach (var n in names)
+            result.Add(new ChatVenueName(n, false, ChatNameContext.Place, Loose: true));
+        foreach (var n in names.Where(n => n.Contains(' ')))
+        {
+            var joined = Joined(n);
+            if (!result.Any(r => string.Equals(r.Text, joined, StringComparison.OrdinalIgnoreCase)))
+                result.Add(new ChatVenueName(joined, false, ChatNameContext.Place));
+        }
+        return result;
     }
+
+    private static string Joined(string name) => new(name.Where(char.IsLetterOrDigit).ToArray());
+
+    private static readonly ConcurrentDictionary<ChatVenueName, Regex> PatternCache = new();
+
+    private static Regex PatternFor(ChatVenueName name) => PatternCache.GetOrAdd(name, BuildPattern);
+
+    private static Regex BuildPattern(ChatVenueName name)
+    {
+        var text = Fold(name.Text);
+        string body;
+        if (name.Loose)
+        {
+            var tokens = Regex.Split(text, @"[^\p{L}\p{N}]+").Where(t => t.Length > 0).Select(Regex.Escape);
+            body = string.Join(LooseSeparator, tokens);
+        }
+        else
+        {
+            body = string.Join(@"\s+", text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Regex.Escape));
+        }
+        var options = RegexOptions.CultureInvariant | (name.CaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase);
+        return new Regex($@"(?<![\p{{L}}\p{{N}}]){body}(?![\p{{L}}\p{{N}}])", options);
+    }
+
+    public static string Fold(string text)
+    {
+        var chars = new char[text.Length];
+        for (var i = 0; i < text.Length; i++)
+            chars[i] = FoldChar(text[i]);
+        return new string(chars);
+    }
+
+    private static char FoldChar(char c)
+    {
+        if (c < 128) return c;
+        if (c is '\u2019' or '\u2018' or '\u02BC' or '\u00B4') return '\'';
+        if (c is '\u2013' or '\u2014') return '-';
+        var decomposed = c.ToString().Normalize(System.Text.NormalizationForm.FormD);
+        return decomposed.Length > 1 && decomposed[0] < 128 ? decomposed[0] : c;
+    }
+
+    private static string? DatacenterOf(string? server)
+    {
+        if (string.IsNullOrEmpty(server)) return null;
+        foreach (var (dc, servers) in ServerData.DatacenterServers)
+            if (servers.Contains(server, StringComparer.OrdinalIgnoreCase)) return dc;
+        return null;
+    }
+
+    private static string WithoutTags(string name)
+    {
+        var current = name;
+        while (true)
+        {
+            var next = NameTag.Replace(current, string.Empty).Trim();
+            if (next == current || next.Length == 0) return current;
+            current = next;
+        }
+    }
+
+    private const int DistinctiveLength = 7;
+    private const int DistinctivePhraseLength = 10;
+
+    private static bool IsDistinctive(string name)
+        => Joined(name).Length >= DistinctiveLength && (name.Contains(' ') || name.Skip(1).Any(char.IsUpper));
 
     private static bool IsWeakName(string name)
     {
@@ -287,10 +443,13 @@ public sealed class ChatVenueLinks : IDisposable
     }
 
     private static bool HasContext(string fullText, Venue venue)
+        => ContextWords.IsMatch(fullText) || HasPlace(fullText, venue);
+
+    private static bool HasPlace(string fullText, Venue venue)
     {
-        if (ContextWords.IsMatch(fullText)) return true;
+        if (PlaceWords.IsMatch(fullText)) return true;
         if (ContainsWord(fullText, venue.Server, StringComparison.OrdinalIgnoreCase)) return true;
-        if (ContainsWord(fullText, venue.Datacenter, StringComparison.OrdinalIgnoreCase)) return true;
+        if (ContainsWord(fullText, venue.Datacenter, StringComparison.Ordinal)) return true;
         var district = DistrictIndex(PassportManager.District(venue));
         return district >= 0 && DistrictAliases[district].Any(a => ContainsWord(fullText, a, StringComparison.OrdinalIgnoreCase));
     }
