@@ -1786,6 +1786,153 @@
       ],
       "description": "A mature safe space for the LGBTQ+ community where every shade of queer has room to shine.",
       "banner": "https://i87.servimg.com/u/f87/18/48/13/72/banner10.png"
+    },
+    {
+      "venueId": "catchi",
+      "name": "CatChi",
+      "address": "Light - Raiden - Mist - Ward 11 - Plot 5",
+      "datacenter": "Light",
+      "server": "Raiden",
+      "houseSize": "L",
+      "nsfw": true,
+      "ward": 11,
+      "plot": 5,
+      "teamId": 1412,
+      "availableFloors": [
+        "ground",
+        "second"
+      ],
+      "colors": {
+        "primary": "#79FF00",
+        "accent": "#FF8700",
+        "secondary": "#9D4EDD"
+      },
+      "links": {
+        "discord": "https://discord.gg/kVFNHCgzr8",
+        "partake": "https://www.partake.gg/teams/1412",
+        "ffxivvenues": "",
+        "website": ""
+      },
+      "floors": [
+        {
+          "floor": "ground",
+          "yMin": -3.5,
+          "yMax": 6.5,
+          "mapId": 0,
+          "services": [
+            {
+              "type": "dj_booth",
+              "label": "DJ Stage",
+              "icon": "",
+              "x": 0.1,
+              "y": -3.8,
+              "z": 2.3,
+              "description": ""
+            },
+            {
+              "type": "bar",
+              "label": "Bar",
+              "icon": "",
+              "x": 12.2,
+              "y": 3.6,
+              "z": 0,
+              "description": ""
+            },
+            {
+              "type": "gambling",
+              "label": "Gambling",
+              "icon": "",
+              "x": -13,
+              "y": 6.4,
+              "z": 0,
+              "description": ""
+            },
+            {
+              "type": "event",
+              "label": "Elevator",
+              "icon": "",
+              "x": -12.7,
+              "y": -10.4,
+              "z": 0,
+              "description": ""
+            }
+          ]
+        },
+        {
+          "floor": "second",
+          "yMin": 6.5,
+          "yMax": 14,
+          "mapId": 0,
+          "services": [
+            {
+              "type": "spa",
+              "label": "Spa",
+              "icon": "",
+              "x": 16.7,
+              "y": -8.1,
+              "z": 7.9,
+              "description": ""
+            }
+          ]
+        }
+      ],
+      "ownerIdHashes": [
+        "30bd8932a13c0717854b6f05f24bef9ff0e2efca3eb16fdcb47e197361153c1e"
+      ],
+      "rules": [
+        {
+          "icon": "info",
+          "text": "Respect Everyone"
+        },
+        {
+          "icon": "info",
+          "text": "Leave the Drama Outside"
+        },
+        {
+          "icon": "info",
+          "text": "Respect Privacy"
+        },
+        {
+          "icon": "info",
+          "text": "Respect Service Providers"
+        },
+        {
+          "icon": "info",
+          "text": "No Spam or Unapproved Advertising"
+        },
+        {
+          "icon": "info",
+          "text": "Adult Content & NSFW"
+        }
+      ],
+      "rulesDe": [
+        {
+          "icon": "info",
+          "text": "Respektiere alle"
+        },
+        {
+          "icon": "info",
+          "text": "Lass das Drama draußen"
+        },
+        {
+          "icon": "info",
+          "text": "Respektiere die Privatsphäre"
+        },
+        {
+          "icon": "info",
+          "text": "Respektiere die Dienstleister"
+        },
+        {
+          "icon": "info",
+          "text": "Kein Spam und keine ungenehmigte Werbung"
+        },
+        {
+          "icon": "info",
+          "text": "Inhalte für Erwachsene & NSFW"
+        }
+      ],
+      "description": "CatChi brings together music, mischief and a little bit of kitty chaos.",
+      "banner": ""
     }
   ]
 }
