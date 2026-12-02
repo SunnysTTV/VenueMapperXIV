@@ -93,6 +93,9 @@ Submit or update your venue in game, with services captured from where you stand
 > [!TIP]
 > Install [Lifestream](https://github.com/NightmareXIV/Lifestream) as well to teleport to venues and festivals with one click.
 
+> [!NOTE]
+> Want new features early? Turn on **Get plugin testing builds** in the **Experimental** tab, then right click **Venue Mapper** under **Installed Plugins** in the Plugin Installer and select **Receive plugin testing versions**. Testing builds are not fully tested yet, and everything in them comes to the next regular release.
+
 ## Features
 
 <details open>
@@ -145,7 +148,8 @@ Submit or update your venue in game, with services captured from where you stand
 
 - **Welcome banners** when you arrive at a venue or festival
 - **Favorite opened** alerts and **event and festival reminders** (5 to 60 minutes before)
-- **House rules** card when you enter a venue that has rules
+- **House rules** card when you enter a venue that has rules, and again when they change, with new and changed rules marked
+- **Clickable notifications** that take you to the venue, the festival, your passport or the changelog
 - Notification corner, duration, combat pause and a full **notification history**
 
 </details>
@@ -163,7 +167,8 @@ Submit or update your venue in game, with services captured from where you stand
 
 - **Submit your venue** with services captured from your own position, links, colors, banner and house rules
 - **Update your venue** after an Owner ID check, with everything prefilled
-- **Submit a festival** with days, houses and stalls, and preview it in game before you send it
+- **Live preview**: while you add or edit your venue, the map, 3D markers, colors and house rules show your changes right away, only on your PC
+- **Submit a festival** with days, houses and stalls, with a live preview at the festival area before you send it
 
 </details>
 
@@ -171,6 +176,10 @@ Submit or update your venue in game, with services captured from where you stand
 <summary><b>Comfort</b></summary>
 
 - English and German interface
+- **Interface size** from 50 to 150 percent, on top of the Dalamud scale
+- **Time settings**: 12h or 24h, server time, local time or both, and relative times like "in 2 h"
+- **Seasonal decoration** for holidays and the plugin birthday: automatic, off or your own pick, animated or still
+- **Export and import** your favorites, hidden venues and settings as a short code or a file
 - Accessibility options: marker size, strong pulse, custom marker color
 - Venue list updates from GitHub at start and every hour (can be turned off)
 
@@ -212,7 +221,7 @@ Run `/vmapper festival`, add the place and the days, add your stalls, preview th
 
 - No accounts, no tracking, no telemetry
 - The venue list comes from this repository, opening times and banners from [FFXIVVenues](https://ffxivvenues.com), events and logos from [Partake](https://www.partake.gg). None of these requests contain your name, world, position or character ID
-- Your passport, favorites and settings stay on your PC
+- Your passport, favorites and settings stay on your PC. The settings export only goes where you paste or save it yourself
 - Party Finder ads are only read from what your game already shows you, nothing is sent anywhere
 - The venue form only sends what you type in. Your character ID is only included if you choose to register as owner, and only as a salted hash
 
