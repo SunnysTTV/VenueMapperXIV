@@ -1669,8 +1669,7 @@
       "plot": 28,
       "teamId": 1660,
       "availableFloors": [
-        "ground",
-        "garden"
+        "ground"
       ],
       "colors": {
         "primary": "#FF69AC",
@@ -1703,18 +1702,18 @@
               "type": "bar",
               "label": "Suck It & Sip It",
               "icon": "",
-              "x": 0,
-              "y": -5.4,
-              "z": 5.2,
+              "x": 12.28,
+              "y": 15.35,
+              "z": 17.22,
               "description": ""
             },
             {
               "type": "dj_booth",
               "label": "DJ Cockpit",
               "icon": "",
-              "x": 0,
-              "y": -3,
-              "z": 2.1,
+              "x": 2.17,
+              "y": 34.58,
+              "z": 17.81,
               "description": ""
             },
             {
@@ -1743,19 +1742,14 @@
               "y": -0.04,
               "z": 2.93,
               "description": ""
-            }
-          ]
-        },
-        {
-          "floor": "garden",
-          "services": [
+            },
             {
               "type": "vip",
               "label": "Get In - Get Off",
               "icon": "",
-              "x": -115.03,
-              "y": -106.56,
-              "z": 27.5,
+              "x": -5.23,
+              "y": 6.74,
+              "z": 0.09,
               "description": ""
             }
           ]
